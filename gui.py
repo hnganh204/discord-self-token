@@ -33,7 +33,8 @@ import token_core
 
 # ---------- Theme Palette & Constants ----------
 
-APP_TITLE = "Discord Self Token — POPO STORE"
+APP_VERSION = "v2.1.1"
+APP_TITLE = f"Discord Self Token {APP_VERSION} — POPO STORE"
 BRAND_NAME = "POPO STORE"
 DISCORD_INVITE_URL = "https://discord.gg/popostore"
 LOGO_ASSET_REL = "assets/popostore_logo.png"
@@ -88,7 +89,7 @@ LANG_EN = "en"
 
 TEXTS: dict[str, dict[str, str]] = {
     LANG_VI: {
-        "subtitle": "POPO STORE · discord.gg/popostore",
+        "subtitle": f"POPO STORE · {APP_VERSION} · discord.gg/popostore",
         "discord_btn": "Discord POPO STORE",
         "discord_tip": "Tham gia Discord POPO STORE (https://discord.gg/popostore)",
         "act_join_discord": "Tham gia Discord POPO STORE",
@@ -202,7 +203,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "footer_unchecked": " / {n} Offline",
     },
     LANG_EN: {
-        "subtitle": "POPO STORE · discord.gg/popostore",
+        "subtitle": f"POPO STORE · {APP_VERSION} · discord.gg/popostore",
         "discord_btn": "POPO STORE Discord",
         "discord_tip": "Join POPO STORE Discord (https://discord.gg/popostore)",
         "act_join_discord": "Join POPO STORE Discord",
@@ -853,8 +854,8 @@ class ScanWorker(QtCore.QObject):
                 include_phoenix=include_phoenix,
                 include_electron=include_electron,
             )
-        except OSError as exc:
-            self.scan_finished.emit(False, self._tr("err_read_local", err=exc.__class__.__name__))
+        except (OSError, RuntimeError, ValueError, ImportError) as exc:
+            self.scan_finished.emit(False, f"{self._tr('err_read_local')} ({exc.__class__.__name__})")
             return
 
         if self._cancel_event.is_set():
@@ -2011,7 +2012,11 @@ class DiscordSelfTokenWindow(QtWidgets.QMainWindow):
                 return
             req = urllib.request.Request(url, headers={"User-Agent": token_core.UA})
             try:
-                with urllib.request.urlopen(req, timeout=AVATAR_TIMEOUT_SECONDS) as resp:
+                with urllib.request.urlopen(
+                    req,
+                    timeout=AVATAR_TIMEOUT_SECONDS,
+                    context=token_core.get_ssl_context(),
+                ) as resp:
                     raw = resp.read(256 * 1024)
                     if raw and not self._cancel_event.is_set():
                         self._avatar_bridge.avatar_loaded.emit(key, raw)

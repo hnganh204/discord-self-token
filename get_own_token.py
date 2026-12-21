@@ -131,7 +131,13 @@ def main() -> None:
     parser.add_argument("--check", action="store_true", help="chi in thong tin da che")
     parser.add_argument("--copy", action="store_true", help="copy token vao clipboard")
     parser.add_argument("--user-id", help="chi lay token cua user id nay")
+    parser.add_argument("--diag", action="store_true", help="in thong tin chan doan (khong in token)")
     args = parser.parse_args()
+
+    if args.diag:
+        for k, v in token_core.diagnose_local_sources().items():
+            print(f"{k}={v}")
+        return
 
     if not token_core.APP_DIR.exists():
         print("Khong thay Discord desktop. Dang nhap client truoc.")

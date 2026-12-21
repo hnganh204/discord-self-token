@@ -18,6 +18,7 @@ import json
 import os
 import re
 import socket
+import ssl
 import subprocess
 import sys
 import threading
@@ -29,6 +30,11 @@ from pathlib import Path
 from typing import Any, Callable, Iterator
 
 from Crypto.Cipher import AES
+
+try:
+    import certifi
+except ImportError:
+    certifi = None  # type: ignore[assignment]
 
 IS_WINDOWS: bool = sys.platform == "win32"
 IS_MACOS: bool = sys.platform == "darwin"
@@ -214,6 +220,18 @@ def user_id_from_token(token: str) -> str | None:
     except (ValueError, UnicodeDecodeError):
         return None
     return uid if uid.isdigit() else None
+
+
+def get_ssl_context() -> ssl.SSLContext:
+    """Return an SSLContext backed by certifi CA bundle when available (fixes macOS PyInstaller SSL)."""
+    if certifi is not None:
+        try:
+            ca_file = certifi.where()
+            if ca_file and Path(ca_file).exists():
+                return ssl.create_default_context(cafile=ca_file)
+        except OSError:
+            pass
+    return ssl.create_default_context()
 
 
 def _now_iso() -> str:
@@ -866,7 +884,7 @@ def decrypt_token(b64_value: str, key: bytes) -> str:
             raise ValueError("invalid AES-CBC ciphertext length")
         raw_plain = AES.new(key, AES.MODE_CBC, iv=MACOS_AES_CBC_IV).decrypt(ciphertext)
         plain = _strip_pkcs7_padding(raw_plain, 16)
-        return plain.decode("utf-8")
+        return plain.decode("utf-8").strip().strip('"').strip()
 
     # Windows Chromium os_crypt uses a 32-byte key with AES-256-GCM (v10 + 12B nonce + ct + 16B tag).
     min_len = len(AES_GCM_VERSION_PREFIX) + AES_GCM_NONCE_LEN + AES_GCM_TAG_LEN
@@ -878,7 +896,7 @@ def decrypt_token(b64_value: str, key: bytes) -> str:
     ciphertext = blob[nonce_end:-AES_GCM_TAG_LEN]
     tag = blob[-AES_GCM_TAG_LEN:]
     plain = AES.new(key, AES.MODE_GCM, nonce=nonce).decrypt_and_verify(ciphertext, tag)
-    return plain.decode("utf-8")
+    return plain.decode("utf-8").strip().strip('"').strip()
 
 
 def _is_token_key_value(data: bytes, value_start: int) -> bool:
@@ -1043,7 +1061,7 @@ def fetch_me_detailed(
         headers={"Authorization": token, "User-Agent": UA},
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.urlopen(req, timeout=timeout, context=get_ssl_context()) as resp:
             data = json.load(resp)
             if isinstance(data, dict) and data.get("id"):
                 return data, None
@@ -1281,6 +1299,46 @@ def export_results_json(results: list[dict[str, Any]], file_path: str | Path) ->
     payload = [_serialize_export_item(item) for item in results]
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     return path
+
+
+def diagnose_local_sources() -> dict[str, Any]:
+    """Return zero-secret diagnostic counts for local Discord storage & decryption health."""
+    key = load_aes_key()
+    enc_found = 0
+    enc_ok = 0
+    enc_fail_types: set[str] = set()
+    plain_found = 0
+    if LEVELDB_DIR.exists():
+        for path in LEVELDB_DIR.glob("*"):
+            if path.suffix not in (".ldb", ".log"):
+                continue
+            try:
+                data = path.read_bytes()
+            except OSError:
+                continue
+            plain_found += len(PLAIN_RE.findall(data))
+            for match in ENC_RE.finditer(data):
+                enc_found += 1
+                if key:
+                    try:
+                        tok = decrypt_token(match.group(1).decode("ascii"), key)
+                        if tok:
+                            enc_ok += 1
+                    except Exception as exc:
+                        enc_fail_types.add(f"{exc.__class__.__name__}:{str(exc)[:32]}")
+    return {
+        "platform": sys.platform,
+        "app_dir_exists": APP_DIR.exists(),
+        "leveldb_exists": LEVELDB_DIR.exists(),
+        "phoenix_exists": PHOENIX_DIR.exists(),
+        "aes_key_len": len(key) if key else 0,
+        "enc_found": enc_found,
+        "enc_decrypted_ok": enc_ok,
+        "enc_fail_types": sorted(enc_fail_types),
+        "plain_found": plain_found,
+        "phoenix_count": len(enumerate_phoenix_accounts()),
+        "certifi_loaded": certifi is not None,
+    }
 
 
 def export_results_txt(results: list[dict[str, Any]], file_path: str | Path) -> Path:

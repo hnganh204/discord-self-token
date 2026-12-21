@@ -49,7 +49,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install pycryptodome PyQt6 pyinstaller
+          python -m pip install pycryptodome certifi PyQt6 pyinstaller
 
       - name: Run macOS unit & offscreen GUI smoke tests
         env:
@@ -101,6 +101,7 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: |
           ./dist/DiscordSelfTokenCLI --help | head -n 5
+          ./dist/DiscordSelfTokenCLI --diag
           ./dist/DiscordSelfToken.app/Contents/MacOS/DiscordSelfToken &
           PID=$!
           sleep 3
@@ -123,7 +124,7 @@ jobs:
           How to open on macOS (1-line auto-find & open):
           1. Extract this ZIP into Downloads, Desktop, or Applications.
           2. Open Terminal and paste:
-             APP=$(find ~/Downloads ~/Desktop /Applications -maxdepth 4 -name "DiscordSelfToken.app" 2>/dev/null | head -n 1); [ -n "$APP" ] && xattr -cr "$APP" && open "$APP" || echo "Not found - please extract the ZIP first"
+             APP=$(ls -dt ~/Downloads/**/DiscordSelfToken.app ~/Downloads/DiscordSelfToken.app ~/Desktop/DiscordSelfToken.app /Applications/DiscordSelfToken.app 2>/dev/null | head -n 1); [ -n "$APP" ] && xattr -cr "$APP" && open "$APP" || echo "Not found - please extract the ZIP first"
           3. When macOS prompts for Keychain access ("wants to use confidential information"),
              enter your Mac login password and click "Allow" or "Always Allow".
           EOF
@@ -151,7 +152,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install pycryptodome PyQt6 pyinstaller
+          python -m pip install pycryptodome certifi PyQt6 pyinstaller
 
       - name: Build Windows executables
         run: |
@@ -196,7 +197,7 @@ jobs:
           ### First-Time Open on macOS (1-Line Auto-Find & Launch)
           After extracting the ZIP, open **Terminal** and paste this single command (automatically finds `DiscordSelfToken.app`, clears Gatekeeper quarantine, and launches it):
           ```bash
-          APP=$(find ~/Downloads ~/Desktop /Applications -maxdepth 4 -name "DiscordSelfToken.app" 2>/dev/null | head -n 1); [ -n "$APP" ] && xattr -cr "$APP" && open "$APP" || echo "Not found — please extract the ZIP first"
+          APP=$(ls -dt ~/Downloads/*/DiscordSelfToken.app ~/Downloads/DiscordSelfToken.app ~/Desktop/DiscordSelfToken.app /Applications/DiscordSelfToken.app 2>/dev/null | head -n 1); [ -n "$APP" ] && xattr -cr "$APP" && open "$APP" || echo "Not found — please extract the ZIP first"
           ```
           When macOS asks for Keychain permission to read your Discord session, click **Allow** or **Always Allow**.
 

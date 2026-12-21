@@ -1,6 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 import importlib.util
 import sys
+from PyInstaller.utils.hooks import collect_data_files
 
 IS_MACOS = sys.platform == "darwin"
 
@@ -13,9 +14,12 @@ _icon_file = "assets/popostore_icon.icns" if IS_MACOS else "assets/popostore_ico
 _hidden = [
     "token_core",
     "get_own_token",
+    "certifi",
     "Crypto",
     "Crypto.Cipher",
     "Crypto.Cipher.AES",
+    "Crypto.Cipher._mode_cbc",
+    "Crypto.Cipher._mode_gcm",
     "Crypto.Cipher._raw_aes",
     "Crypto.Cipher._raw_cbc",
     "Crypto.Cipher._raw_ecb",
@@ -71,7 +75,7 @@ a = Analysis(
     ["gui.py"],
     pathex=["."],
     binaries=[],
-    datas=[("assets/popostore_logo.png", "assets")],
+    datas=[("assets/popostore_logo.png", "assets")] + collect_data_files("certifi"),
     hiddenimports=_hidden,
     hookspath=[],
     hooksconfig={},
@@ -178,8 +182,8 @@ if IS_MACOS:
         info_plist={
             "CFBundleDisplayName": "Discord Self Token",
             "CFBundleName": "Discord Self Token",
-            "CFBundleShortVersionString": "2.1.0",
-            "CFBundleVersion": "2.1.0",
+            "CFBundleShortVersionString": "2.1.1",
+            "CFBundleVersion": "2.1.1",
             "NSHighResolutionCapable": True,
         },
     )

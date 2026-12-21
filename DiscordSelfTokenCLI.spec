@@ -1,14 +1,18 @@
 # -*- mode: python ; coding: utf-8 -*-
 import sys
+from PyInstaller.utils.hooks import collect_data_files
 
 IS_MACOS = sys.platform == "darwin"
 _icon_file = "assets/popostore_icon.icns" if IS_MACOS else "assets/popostore_icon.ico"
 
 _hidden = [
     "token_core",
+    "certifi",
     "Crypto",
     "Crypto.Cipher",
     "Crypto.Cipher.AES",
+    "Crypto.Cipher._mode_cbc",
+    "Crypto.Cipher._mode_gcm",
     "Crypto.Cipher._raw_aes",
     "Crypto.Cipher._raw_cbc",
     "Crypto.Cipher._raw_ecb",
@@ -42,7 +46,7 @@ a = Analysis(
     ["get_own_token.py"],
     pathex=["."],
     binaries=[],
-    datas=[],
+    datas=collect_data_files("certifi"),
     hiddenimports=_hidden,
     hookspath=[],
     hooksconfig={},

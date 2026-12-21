@@ -1,5 +1,6 @@
-# Core cryptography dependency (Electron LevelDB AES-256-GCM decryption)
+# Core cryptography & SSL CA bundle (Electron LevelDB decryption + macOS HTTPS verification)
 pycryptodome>=3.20.0
+certifi>=2024.0.0
 
 # Modern Discord-style dark GUI (gui.py also supports PyQt6 fallback if already installed)
 PySide6>=6.6.0
