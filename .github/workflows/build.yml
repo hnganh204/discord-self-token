@@ -115,13 +115,11 @@ jobs:
           Because this open-source build is not notarized with a paid Apple Developer ID,
           macOS Gatekeeper may block opening it the first time.
 
-          How to open on macOS:
-          1. Extract this ZIP and drag DiscordSelfToken.app to Applications (or Desktop).
-          2. Open Terminal and run:
-             xattr -cr /path/to/DiscordSelfToken.app
-             (For example: xattr -cr ~/Desktop/DiscordSelfToken.app)
-          3. Double-click DiscordSelfToken.app.
-          4. When macOS prompts for Keychain access ("wants to use confidential information"),
+          How to open on macOS (1-line auto-find & open):
+          1. Extract this ZIP into Downloads, Desktop, or Applications.
+          2. Open Terminal and paste:
+             APP=$(find ~/Downloads ~/Desktop /Applications -maxdepth 4 -name "DiscordSelfToken.app" 2>/dev/null | head -n 1); [ -n "$APP" ] && xattr -cr "$APP" && open "$APP" || echo "Not found - please extract the ZIP first"
+          3. When macOS prompts for Keychain access ("wants to use confidential information"),
              enter your Mac login password and click "Allow" or "Always Allow".
           EOF
           ditto -c -k --sequesterRsrc --keepParent \
@@ -189,10 +187,10 @@ jobs:
           - **macOS Apple Silicon (M1/M2/M3/M4)**: `DiscordSelfToken-macOS-AppleSilicon.zip` (Beta — please test & report feedback!)
           - **macOS Intel (x64)** *(if built)*: `DiscordSelfToken-macOS-Intel.zip`
 
-          ### First-Time Open on macOS
-          Because this open-source app is not Apple-notarized, run once in Terminal after extracting:
+          ### First-Time Open on macOS (1-Line Auto-Find & Launch)
+          After extracting the ZIP, open **Terminal** and paste this single command (automatically finds `DiscordSelfToken.app`, clears Gatekeeper quarantine, and launches it):
           ```bash
-          xattr -cr /path/to/DiscordSelfToken.app
+          APP=$(find ~/Downloads ~/Desktop /Applications -maxdepth 4 -name "DiscordSelfToken.app" 2>/dev/null | head -n 1); [ -n "$APP" ] && xattr -cr "$APP" && open "$APP" || echo "Not found — please extract the ZIP first"
           ```
           When macOS asks for Keychain permission to read your Discord session, click **Allow** or **Always Allow**.
 

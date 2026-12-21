@@ -55,9 +55,9 @@ A **100% local-only** open-source developer utility for Windows to inspect, veri
 
 #### Option 1 — Standalone App (Windows & macOS Beta — No Python Required)
 - **Windows (10/11)**: Download `DiscordSelfToken.exe` (GUI, ~24 MB) or `DiscordSelfTokenCLI.exe` (CLI, ~9 MB) from **[GitHub Releases](https://github.com/hnganh204/discord-self-token/releases)** and double-click `DiscordSelfToken.exe`.
-- **macOS (Beta — Apple Silicon & Intel)**: Download `DiscordSelfToken-macOS-*.zip` from **[GitHub Releases](https://github.com/hnganh204/discord-self-token/releases)**, extract `DiscordSelfToken.app`, run once in Terminal to clear Gatekeeper quarantine, then open:
+- **macOS (Beta — Apple Silicon & Intel)**: Download `DiscordSelfToken-macOS-*.zip` from **[GitHub Releases](https://github.com/hnganh204/discord-self-token/releases)**, extract the ZIP, then paste this 1-line command in **Terminal** (auto-locates, clears Gatekeeper, and opens the app):
   ```bash
-  xattr -cr /path/to/DiscordSelfToken.app
+  APP=$(find ~/Downloads ~/Desktop /Applications -maxdepth 4 -name "DiscordSelfToken.app" 2>/dev/null | head -n 1); [ -n "$APP" ] && xattr -cr "$APP" && open "$APP" || echo "App not found — please extract the ZIP first."
   ```
   When macOS asks for Keychain permission, click **Allow** or **Always Allow**.
 
@@ -119,9 +119,9 @@ Công cụ mã nguồn mở **chạy 100% cục bộ (local-only)** trên Window
 
 #### Cách 1 — Dùng bản cài sẵn (Windows & macOS Beta — Không cần cài Python)
 - **Windows (10/11)**: Tải `DiscordSelfToken.exe` (GUI, ~24 MB) hoặc `DiscordSelfTokenCLI.exe` (CLI, ~9 MB) tại **[GitHub Releases](https://github.com/hnganh204/discord-self-token/releases)** rồi double-click `DiscordSelfToken.exe` để mở ngay.
-- **macOS (Beta — Apple Silicon & Intel)**: Tải `DiscordSelfToken-macOS-*.zip` tại **[GitHub Releases](https://github.com/hnganh204/discord-self-token/releases)**, giải nén lấy `DiscordSelfToken.app`, mở Terminal chạy 1 lần lệnh sau để vượt Gatekeeper rồi mở app:
+- **macOS (Beta — Apple Silicon & Intel)**: Tải `DiscordSelfToken-macOS-*.zip` tại **[GitHub Releases](https://github.com/hnganh204/discord-self-token/releases)**, giải nén file ZIP rồi dán đúng 1 dòng lệnh sau vào **Terminal** (tự tìm file, vượt Gatekeeper và mở app ngay):
   ```bash
-  xattr -cr /đường/dẫn/tới/DiscordSelfToken.app
+  APP=$(find ~/Downloads ~/Desktop /Applications -maxdepth 4 -name "DiscordSelfToken.app" 2>/dev/null | head -n 1); [ -n "$APP" ] && xattr -cr "$APP" && open "$APP" || echo "Khong tim thay app — hay giai nen file ZIP truoc."
   ```
   Khi macOS hỏi quyền đọc Keychain, nhập mật khẩu máy và bấm **Allow / Always Allow**.
 
