@@ -10,7 +10,7 @@ By **[POPO STORE](https://discord.gg/popostore)**
 [![Discord Server](https://img.shields.io/badge/Discord-POPO%20STORE-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/popostore)
 [![Latest Release](https://img.shields.io/github/v/release/hnganh204/discord-self-token?include_prereleases&style=for-the-badge&color=57F287&label=Download)](https://github.com/hnganh204/discord-self-token/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F05A28?style=for-the-badge)](LICENSE)
-[![Platform](https://img.shields.io/badge/Windows%20%7C%20macOS%20(Beta)-0078D6?style=for-the-badge)](#english)
+[![Platform](https://img.shields.io/badge/Windows%20%7C%20macOS-0078D6?style=for-the-badge)](#english)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](#english)
 [![Privacy](https://img.shields.io/badge/100%25%20Local--Only-No%20Upload-57F287?style=for-the-badge)](#security--privacy)
 
@@ -53,13 +53,21 @@ A **100% local-only** open-source developer utility for Windows to inspect, veri
 
 ### Quick Start
 
-#### Option 1 — Standalone App (Windows & macOS Beta — No Python Required)
-- **Windows (10/11)**: Download `DiscordSelfToken.exe` (GUI, ~24 MB) or `DiscordSelfTokenCLI.exe` (CLI, ~9 MB) from **[GitHub Releases](https://github.com/hnganh204/discord-self-token/releases)** and double-click `DiscordSelfToken.exe`.
-- **macOS (Beta — Apple Silicon & Intel)**: Download `DiscordSelfToken-macOS-*.zip` from **[GitHub Releases](https://github.com/hnganh204/discord-self-token/releases)**, extract the ZIP, then paste this 1-line command in **Terminal** (auto-locates, clears Gatekeeper, and opens the app):
-  ```bash
-  APP=$(find ~/Downloads ~/Desktop /Applications -maxdepth 4 -name "DiscordSelfToken.app" 2>/dev/null | head -n 1); [ -n "$APP" ] && xattr -cr "$APP" && open "$APP" || echo "App not found — please extract the ZIP first."
-  ```
-  When macOS asks for Keychain permission, click **Allow** or **Always Allow**.
+#### Option 1 — Standalone App (Windows & macOS — No Python Required)
+- **Windows (10/11)**:
+  1. Download `DiscordSelfToken.exe` from **[GitHub Releases](https://github.com/hnganh204/discord-self-token/releases/latest)**.
+  2. Double-click `DiscordSelfToken.exe` *(if Windows SmartScreen shows a warning, click **More info → Run anyway**)*.
+- **macOS (Apple Silicon M1/M2/M3/M4 & Intel — No Terminal Needed)**:
+  1. Download the matching ZIP from **[GitHub Releases](https://github.com/hnganh204/discord-self-token/releases/latest)** (`AppleSilicon.zip` for M-series Macs, `Intel.zip` for Intel Macs) and extract **`DiscordSelfToken.app`**.
+  2. Double-click **`DiscordSelfToken.app`**. When macOS displays a security notice, click **Done** *(do not click Move to Trash)*.
+  3. Open **System Settings → Privacy & Security**, scroll down to the bottom, and click **Open Anyway** → confirm with your Mac password or Touch ID.
+  4. When macOS asks for Keychain permission (`discord Safe Storage`), enter your Mac password and click **Always Allow**. From the next launch onward, just double-click **`DiscordSelfToken.app`** directly!
+
+  <details>
+  <summary>Fallback if "Open Anyway" does not appear (Terminal drag-and-drop)</summary>
+
+  Open **Terminal**, type `xattr -cr ` (with a trailing space), drag **`DiscordSelfToken.app`** into the Terminal window, press **Enter**, then double-click the app.
+  </details>
 
 #### Option 2 — Run from Source (Python 3.10+)
 
@@ -117,13 +125,21 @@ Công cụ mã nguồn mở **chạy 100% cục bộ (local-only)** trên Window
 
 ### Hướng dẫn sử dụng
 
-#### Cách 1 — Dùng bản cài sẵn (Windows & macOS Beta — Không cần cài Python)
-- **Windows (10/11)**: Tải `DiscordSelfToken.exe` (GUI, ~24 MB) hoặc `DiscordSelfTokenCLI.exe` (CLI, ~9 MB) tại **[GitHub Releases](https://github.com/hnganh204/discord-self-token/releases)** rồi double-click `DiscordSelfToken.exe` để mở ngay.
-- **macOS (Beta — Apple Silicon & Intel)**: Tải `DiscordSelfToken-macOS-*.zip` tại **[GitHub Releases](https://github.com/hnganh204/discord-self-token/releases)**, giải nén file ZIP rồi dán đúng 1 dòng lệnh sau vào **Terminal** (tự tìm file, vượt Gatekeeper và mở app ngay):
-  ```bash
-  APP=$(find ~/Downloads ~/Desktop /Applications -maxdepth 4 -name "DiscordSelfToken.app" 2>/dev/null | head -n 1); [ -n "$APP" ] && xattr -cr "$APP" && open "$APP" || echo "Khong tim thay app — hay giai nen file ZIP truoc."
-  ```
-  Khi macOS hỏi quyền đọc Keychain, nhập mật khẩu máy và bấm **Allow / Always Allow**.
+#### Cách 1 — Dùng bản cài sẵn (Windows & macOS — Không cần cài Python, không cần Terminal)
+- **Trên Windows (10 / 11)**:
+  1. Tải `DiscordSelfToken.exe` tại **[GitHub Releases](https://github.com/hnganh204/discord-self-token/releases/latest)**.
+  2. Double-click mở **`DiscordSelfToken.exe`** *(nếu Windows hiện bảng cảnh báo xanh SmartScreen, bấm **More info → Run anyway**)*.
+- **Trên macOS (Chip M1/M2/M3/M4 & Intel — Chỉ bấm chuột, làm 1 lần duy nhất)**:
+  1. Tải đúng file ZIP tại **[GitHub Releases](https://github.com/hnganh204/discord-self-token/releases/latest)** (`AppleSilicon.zip` cho Mac chip M, `Intel.zip` cho Mac chip Intel) rồi **giải nén** ra **`DiscordSelfToken.app`**.
+  2. Double-click vào **`DiscordSelfToken.app`**. Khi macOS hiện bảng thông báo chặn, bấm **Done** *(tuyệt đối không bấm Move to Trash / Chuyển vào thùng rác)*.
+  3. Mở **System Settings (Cài đặt hệ thống) → Privacy & Security (Quyền riêng tư & Bảo mật)** → kéo xuống gần cuối trang bấm **Open Anyway (Vẫn mở)** → xác nhận bằng mật khẩu máy hoặc Touch ID.
+  4. Khi macOS hỏi quyền đọc Keychain (`discord Safe Storage`), nhập mật khẩu đăng nhập máy Mac rồi bấm **Always Allow (Luôn cho phép)**. Từ lần sau cứ double-click mở thẳng như app bình thường!
+
+  <details>
+  <summary>Cách dự phòng nếu máy Mac cũ không hiện nút "Open Anyway"</summary>
+
+  Mở **Terminal**, gõ `xattr -cr ` *(có 1 dấu cách ở cuối)*, kéo thả icon **`DiscordSelfToken.app`** vào cửa sổ Terminal rồi bấm **Enter**, sau đó double-click mở app.
+  </details>
 
 #### Cách 2 — Chạy từ mã nguồn (Python 3.10+)
 

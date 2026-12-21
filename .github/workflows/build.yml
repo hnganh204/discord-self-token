@@ -123,12 +123,17 @@ jobs:
           Because this open-source build is not notarized with a paid Apple Developer ID,
           macOS Gatekeeper may block opening it the first time.
 
-          How to open on macOS (1-line auto-find & open):
-          1. Extract this ZIP into Downloads, Desktop, or Applications.
-          2. Open Terminal and paste:
-             APP=$(ls -dt ~/Downloads/**/DiscordSelfToken.app ~/Downloads/DiscordSelfToken.app ~/Desktop/DiscordSelfToken.app /Applications/DiscordSelfToken.app 2>/dev/null | head -n 1); [ -n "$APP" ] && xattr -cr "$APP" && open "$APP" || echo "Not found - please extract the ZIP first"
-          3. When macOS prompts for Keychain access ("wants to use confidential information"),
-             enter your Mac login password and click "Allow" or "Always Allow".
+          How to open on macOS (No Terminal needed — 1-time setup):
+          1. Extract this ZIP and double-click DiscordSelfToken.app.
+          2. If macOS shows a security notice, click "Done" (do NOT click Move to Trash).
+          3. Open System Settings -> Privacy & Security -> scroll down -> click "Open Anyway".
+          4. When macOS prompts for Keychain access ("discord Safe Storage"),
+             enter your Mac login password and click "Always Allow".
+          5. Next time, simply double-click DiscordSelfToken.app normally!
+
+          Fallback (if "Open Anyway" does not appear):
+          Open Terminal, type "xattr -cr " (with a trailing space), drag DiscordSelfToken.app
+          into Terminal, press Enter, then double-click DiscordSelfToken.app.
           EOF
           ditto -c -k --sequesterRsrc --keepParent \
             release_stage/DiscordSelfToken-macOS-${{ matrix.arch }} \
@@ -196,12 +201,13 @@ jobs:
           - **macOS Apple Silicon (M1/M2/M3/M4)**: `DiscordSelfToken-macOS-AppleSilicon.zip` (Beta — please test & report feedback!)
           - **macOS Intel (x64)** *(if built)*: `DiscordSelfToken-macOS-Intel.zip`
 
-          ### First-Time Open on macOS (1-Line Auto-Find & Launch)
-          After extracting the ZIP, open **Terminal** and paste this single command (automatically finds `DiscordSelfToken.app`, clears Gatekeeper quarantine, and launches it):
-          ```bash
-          APP=$(ls -dt ~/Downloads/*/DiscordSelfToken.app ~/Downloads/DiscordSelfToken.app ~/Desktop/DiscordSelfToken.app /Applications/DiscordSelfToken.app 2>/dev/null | head -n 1); [ -n "$APP" ] && xattr -cr "$APP" && open "$APP" || echo "Not found — please extract the ZIP first"
-          ```
-          When macOS asks for Keychain permission to read your Discord session, click **Allow** or **Always Allow**.
+          ### First-Time Open on macOS (No Terminal Needed)
+          1. Extract the ZIP and double-click `DiscordSelfToken.app`.
+          2. If macOS shows a security popup, click **Done** *(do not click Move to Trash)*.
+          3. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.
+          4. When macOS asks for Keychain permission (`discord Safe Storage`), enter your Mac password and click **Always Allow**.
+
+          *(Fallback if Open Anyway doesn't appear: open Terminal, type `xattr -cr ` with a trailing space, drag `DiscordSelfToken.app` into Terminal, press Enter, then open the app.)*
 
           ### Community & License
           - Discord Server: https://discord.gg/popostore
