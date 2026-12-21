@@ -1,10 +1,14 @@
 # -*- mode: python ; coding: utf-8 -*-
 import importlib.util
+import sys
+
+IS_MACOS = sys.platform == "darwin"
 
 # Prefer PySide6; fall back automatically to PyQt6 if only PyQt6 is installed on the build host.
 _has_pyside6 = importlib.util.find_spec("PySide6") is not None
 _qt_pkg = "PySide6" if _has_pyside6 else "PyQt6"
 _other_qt = "PyQt6" if _has_pyside6 else "PySide6"
+_icon_file = "assets/popostore_icon.icns" if IS_MACOS else "assets/popostore_icon.ico"
 
 _hidden = [
     "token_core",
@@ -13,6 +17,7 @@ _hidden = [
     "Crypto.Cipher",
     "Crypto.Cipher.AES",
     "Crypto.Cipher._raw_aes",
+    "Crypto.Cipher._raw_cbc",
     "Crypto.Cipher._raw_ecb",
     "Crypto.Cipher._raw_ctr",
     "Crypto.Cipher._raw_ocb",
@@ -76,8 +81,8 @@ a = Analysis(
     optimize=1,
 )
 
-# Strip unused Qt6 binaries & translation packs (saves ~30 MB uncompressed without affecting UI).
-_DROP_BINARY_NAMES = {
+# Strip unused Qt6 plugins & translation packs without breaking required platform/image libraries.
+_DROP_WIN_BINARIES = {
     "opengl32sw.dll",
     "d3dcompiler_47.dll",
     "qt6pdf.dll",
@@ -98,14 +103,32 @@ _DROP_BINARY_NAMES = {
     "qminimal.dll",
 }
 
+_DROP_MAC_PLUGINS = {
+    "libqpdf.dylib",
+    "libqsvg.dylib",
+    "libqsvgicon.dylib",
+    "libqtiff.dylib",
+    "libqwebp.dylib",
+    "libqgif.dylib",
+    "libqicns.dylib",
+    "libqtga.dylib",
+    "libqwbmp.dylib",
+}
+
+
 def _keep_binary(entry):
     dest = entry[0].replace("\\", "/").lower()
     fname = dest.rsplit("/", 1)[-1]
-    if fname in _DROP_BINARY_NAMES:
-        return False
+    if IS_MACOS:
+        if fname in _DROP_MAC_PLUGINS:
+            return False
+    else:
+        if fname in _DROP_WIN_BINARIES:
+            return False
     if "/translations/" in dest or "/tls/" in dest or "/networkinformation/" in dest:
         return False
     return True
+
 
 def _keep_data(entry):
     dest = entry[0].replace("\\", "/").lower()
@@ -113,29 +136,72 @@ def _keep_data(entry):
         return False
     return True
 
+
 a.binaries = [b for b in a.binaries if _keep_binary(b)]
 a.datas = [d for d in a.datas if _keep_data(d)]
 
 pyz = PYZ(a.pure)
 
-exe = EXE(
-    pyz,
-    a.scripts,
-    a.binaries,
-    a.datas,
-    [],
-    name="DiscordSelfToken",
-    debug=False,
-    bootloader_ignore_signals=False,
-    strip=False,
-    upx=True,
-    upx_exclude=[],
-    runtime_tmpdir=None,
-    console=False,
-    icon="assets/popostore_icon.ico",
-    disable_windowed_traceback=False,
-    argv_emulation=False,
-    target_arch=None,
-    codesign_identity=None,
-    entitlements_file=None,
-)
+if IS_MACOS:
+    exe = EXE(
+        pyz,
+        a.scripts,
+        [],
+        exclude_binaries=True,
+        name="DiscordSelfToken",
+        debug=False,
+        bootloader_ignore_signals=False,
+        strip=False,
+        upx=False,
+        console=False,
+        disable_windowed_traceback=False,
+        argv_emulation=False,
+        target_arch=None,
+        codesign_identity=None,
+        entitlements_file=None,
+        icon=_icon_file,
+    )
+    coll = COLLECT(
+        exe,
+        a.binaries,
+        a.datas,
+        strip=False,
+        upx=False,
+        upx_exclude=[],
+        name="DiscordSelfToken",
+    )
+    app = BUNDLE(
+        coll,
+        name="DiscordSelfToken.app",
+        icon=_icon_file,
+        bundle_identifier="com.popostore.discord-self-token",
+        info_plist={
+            "CFBundleDisplayName": "Discord Self Token",
+            "CFBundleName": "Discord Self Token",
+            "CFBundleShortVersionString": "2.1.0",
+            "CFBundleVersion": "2.1.0",
+            "NSHighResolutionCapable": True,
+        },
+    )
+else:
+    exe = EXE(
+        pyz,
+        a.scripts,
+        a.binaries,
+        a.datas,
+        [],
+        name="DiscordSelfToken",
+        debug=False,
+        bootloader_ignore_signals=False,
+        strip=False,
+        upx=True,
+        upx_exclude=[],
+        runtime_tmpdir=None,
+        console=False,
+        icon=_icon_file,
+        disable_windowed_traceback=False,
+        argv_emulation=False,
+        target_arch=None,
+        codesign_identity=None,
+        entitlements_file=None,
+    )

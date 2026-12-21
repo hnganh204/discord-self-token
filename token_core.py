@@ -1,7 +1,7 @@
-"""Local-only multi-account Discord desktop token reader and verifier.
+"""Local-only multi-account Discord desktop token reader and verifier (Windows & macOS).
 
 Design principles:
-1. Only reads Discord desktop sessions already signed in under the current Windows user
+1. Only reads Discord desktop sessions already signed in under the current OS user
    (supports both Phoenix 2.0.x and Electron 1.0.x clients across Stable/PTB/Canary/Dev).
 2. The only outbound network request is https://discord.com/api/v9/users/@me to verify
    whether each token is alive and read basic account metadata; no third-party servers,
@@ -13,33 +13,48 @@ from __future__ import annotations
 
 import base64
 import ctypes
+import hashlib
 import json
 import os
 import re
 import socket
+import subprocess
+import sys
 import threading
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from ctypes import wintypes
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
 from Crypto.Cipher import AES
 
+IS_WINDOWS: bool = sys.platform == "win32"
+IS_MACOS: bool = sys.platform == "darwin"
+
+if IS_WINDOWS:
+    from ctypes import wintypes
+
 # ---------- Constants ----------
 
 
-def _resolve_roaming_appdata() -> Path:
-    """Resolve current Windows user Roaming AppData dynamically without hardcoded paths."""
-    env_appdata = os.environ.get("APPDATA")
-    if env_appdata:
-        return Path(env_appdata)
-    return Path.home() / "AppData" / "Roaming"
+def _resolve_base_data_dir() -> Path:
+    """Resolve current OS user application data directory dynamically without hardcoded paths."""
+    if IS_WINDOWS:
+        env_appdata = os.environ.get("APPDATA")
+        if env_appdata:
+            return Path(env_appdata)
+        return Path.home() / "AppData" / "Roaming"
+    if IS_MACOS:
+        return Path.home() / "Library" / "Application Support"
+    env_xdg = os.environ.get("XDG_CONFIG_HOME")
+    if env_xdg:
+        return Path(env_xdg)
+    return Path.home() / ".config"
 
 
-ROAMING_DIR: Path = _resolve_roaming_appdata()
+ROAMING_DIR: Path = _resolve_base_data_dir()
 DISCORD_CHANNELS: tuple[str, ...] = (
     "discord",
     "discordptb",
@@ -60,6 +75,13 @@ CRED_CHANNEL_SUFFIXES: tuple[str, ...] = (
     "token.com.discord.libdiscord.storage.discordcanary",
     "token.com.discord.libdiscord.storage.discorddevelopment",
 )
+MACOS_SAFE_STORAGE_SERVICES: dict[str, tuple[str, str]] = {
+    "discord": ("Discord Safe Storage", "Discord"),
+    "discordptb": ("Discord PTB Safe Storage", "Discord PTB"),
+    "discordcanary": ("Discord Canary Safe Storage", "Discord Canary"),
+    "discorddevelopment": ("Discord Development Safe Storage", "Discord Development"),
+}
+
 CRED_TYPE_GENERIC: int = 1
 CRED_MULTI_PREFIX: str = "multi:"
 ERROR_NOT_FOUND: int = 1168
@@ -71,6 +93,7 @@ DISCORD_ME_URL: str = "https://discord.com/api/v9/users/@me"
 HTTP_TIMEOUT_SECONDS: float = 10.0
 DEFAULT_VERIFY_WORKERS: int = 4
 MAX_VERIFY_WORKERS: int = 8
+KEYCHAIN_TIMEOUT_SECONDS: float = 15.0
 
 MASK_PREFIX_LEN: int = 8
 MASK_SUFFIX_LEN: int = 4
@@ -81,10 +104,18 @@ DPAPI_PREFIX: bytes = b"DPAPI"
 AES_GCM_VERSION_PREFIX: bytes = b"v10"
 AES_GCM_NONCE_LEN: int = 12
 AES_GCM_TAG_LEN: int = 16
+MACOS_PBKDF2_SALT: bytes = b"saltysalt"
+MACOS_PBKDF2_ITERS: int = 1003
+MACOS_AES_KEY_LEN: int = 16
+MACOS_AES_CBC_IV: bytes = b" " * 16
 TOKEN_KEY_CONTEXT_WINDOW: int = 64
 
 UA: str = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) discord/1.0.9180 Chrome/129.0.6668.100 "
+    "Electron/32.2.7 Safari/537.36"
+    if IS_MACOS
+    else "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) discord/1.0.9180 Chrome/129.0.6668.100 "
     "Electron/32.2.7 Safari/537.36"
 )
@@ -93,37 +124,47 @@ PLAIN_RE: re.Pattern[bytes] = re.compile(
     rb"(?:mfa\.[A-Za-z0-9_-]{70,}|[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{25,})"
 )
 ENC_RE: re.Pattern[bytes] = re.compile(rb"dQw4w9WgXcQ:([A-Za-z0-9+/=]+)")
+_HEX_RE: re.Pattern[str] = re.compile(r"^[0-9a-fA-F]+$")
+_KEYCHAIN_BLOB_RE: re.Pattern[str] = re.compile(
+    r'^\s*"(svce|acct|0x00000007)"<blob>=(?:0x([0-9A-Fa-f]+)\s+)?(?:"([^"]*)")?'
+)
 
 
-# ---------- Win32 Structures ----------
+# ---------- Win32 Structures (Windows only; safe stubs on macOS/Linux) ----------
 
+if IS_WINDOWS:
 
-class DATA_BLOB(ctypes.Structure):
-    _fields_ = [
-        ("cbData", wintypes.DWORD),
-        ("pbData", ctypes.POINTER(ctypes.c_char)),
-    ]
+    class DATA_BLOB(ctypes.Structure):
+        _fields_ = [
+            ("cbData", wintypes.DWORD),
+            ("pbData", ctypes.POINTER(ctypes.c_char)),
+        ]
 
+    class CREDENTIALW(ctypes.Structure):
+        _fields_ = [
+            ("Flags", wintypes.DWORD),
+            ("Type", wintypes.DWORD),
+            ("TargetName", wintypes.LPWSTR),
+            ("Comment", wintypes.LPWSTR),
+            ("LastWritten", wintypes.FILETIME),
+            ("CredentialBlobSize", wintypes.DWORD),
+            ("CredentialBlob", ctypes.POINTER(ctypes.c_ubyte)),
+            ("Persist", wintypes.DWORD),
+            ("AttributeCount", wintypes.DWORD),
+            ("Attributes", ctypes.c_void_p),
+            ("TargetAlias", wintypes.LPWSTR),
+            ("UserName", wintypes.LPWSTR),
+        ]
 
-class CREDENTIALW(ctypes.Structure):
-    _fields_ = [
-        ("Flags", wintypes.DWORD),
-        ("Type", wintypes.DWORD),
-        ("TargetName", wintypes.LPWSTR),
-        ("Comment", wintypes.LPWSTR),
-        ("LastWritten", wintypes.FILETIME),
-        ("CredentialBlobSize", wintypes.DWORD),
-        ("CredentialBlob", ctypes.POINTER(ctypes.c_ubyte)),
-        ("Persist", wintypes.DWORD),
-        ("AttributeCount", wintypes.DWORD),
-        ("Attributes", ctypes.c_void_p),
-        ("TargetAlias", wintypes.LPWSTR),
-        ("UserName", wintypes.LPWSTR),
-    ]
+    PCREDENTIALW = ctypes.POINTER(CREDENTIALW)
+    PPCREDENTIALW = ctypes.POINTER(PCREDENTIALW)
+else:
 
+    class DATA_BLOB:  # type: ignore[no-redef]
+        pass
 
-PCREDENTIALW = ctypes.POINTER(CREDENTIALW)
-PPCREDENTIALW = ctypes.POINTER(PCREDENTIALW)
+    class CREDENTIALW:  # type: ignore[no-redef]
+        pass
 
 
 # ---------- Masking & Helpers ----------
@@ -158,10 +199,153 @@ def _now_iso() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
-# ---------- Win32 Credential Manager, DPAPI & Clipboard ----------
+# ---------- macOS Keychain Helpers ----------
 
 
-def _get_advapi32() -> ctypes.WinDLL:
+def _run_security_cmd(args: list[str], timeout: float = KEYCHAIN_TIMEOUT_SECONDS) -> str | None:
+    """Invoke macOS /usr/bin/security cleanly without ever echoing secrets on failure."""
+    try:
+        proc = subprocess.run(
+            ["/usr/bin/security", *args],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if proc.returncode != 0:
+        return None
+    return proc.stdout
+
+
+def _decode_keychain_secret_bytes(raw_stdout: str | None) -> bytes | None:
+    """Convert `security find-generic-password -w` stdout (UTF-8 text or hex) into raw bytes."""
+    if not raw_stdout:
+        return None
+    stripped = raw_stdout.strip()
+    if not stripped:
+        return None
+    # macOS `security -w` emits hex when a generic password contains NUL/non-UTF-8 bytes (e.g. UTF-16).
+    if len(stripped) >= 4 and len(stripped) % 2 == 0 and _HEX_RE.match(stripped):
+        try:
+            decoded = bytes.fromhex(stripped)
+            if decoded:
+                return decoded
+        except ValueError:
+            pass
+    return stripped.encode("utf-8")
+
+
+def _macos_find_generic_password(service: str, account: str | None = None) -> bytes | None:
+    cmd = ["find-generic-password", "-w", "-s", service]
+    if account:
+        cmd.extend(["-a", account])
+    return _decode_keychain_secret_bytes(_run_security_cmd(cmd))
+
+
+def _macos_find_generic_password_by_account(account: str) -> bytes | None:
+    return _decode_keychain_secret_bytes(_run_security_cmd(["find-generic-password", "-w", "-a", account]))
+
+
+def _parse_macos_keychain_dump(dump_text: str) -> list[dict[str, str]]:
+    """Parse `security dump-keychain` generic password metadata (service, account, label)."""
+    items: list[dict[str, str]] = []
+    current: dict[str, str] | None = None
+    in_genp = False
+
+    def _flush() -> None:
+        nonlocal current
+        if current and (current.get("svce") or current.get("acct") or current.get("label")):
+            items.append(current)
+        current = None
+
+    for line in dump_text.splitlines():
+        if line.startswith("keychain:"):
+            _flush()
+            in_genp = False
+            continue
+        if line.startswith("class:"):
+            _flush()
+            in_genp = '"genp"' in line
+            if in_genp:
+                current = {"svce": "", "acct": "", "label": ""}
+            continue
+        if not in_genp or current is None:
+            continue
+
+        match = _KEYCHAIN_BLOB_RE.match(line)
+        if not match:
+            continue
+        field, hex_val, quoted_val = match.group(1), match.group(2), match.group(3)
+        value = ""
+        if quoted_val is not None:
+            value = quoted_val
+        elif hex_val:
+            try:
+                value = bytes.fromhex(hex_val).decode("utf-8", errors="ignore")
+            except ValueError:
+                value = ""
+        if field == "svce":
+            current["svce"] = value
+        elif field == "acct":
+            current["acct"] = value
+        elif field == "0x00000007":
+            current["label"] = value
+
+    _flush()
+    return items
+
+
+def _macos_enumerate_phoenix_credentials() -> list[tuple[str, bytes]]:
+    """Enumerate Discord Phoenix token entries from macOS Keychain (metadata scan + secret read)."""
+    dump_text = _run_security_cmd(["dump-keychain"])
+    if not dump_text:
+        return []
+
+    found: list[tuple[str, bytes]] = []
+    seen_pairs: set[tuple[str, str]] = set()
+    for meta in _parse_macos_keychain_dump(dump_text):
+        svce = meta.get("svce", "")
+        acct = meta.get("acct", "")
+        label = meta.get("label", "")
+        combined_targets = (svce, acct, label)
+
+        matched_target = ""
+        for candidate in combined_targets:
+            ok, _ = match_phoenix_target(candidate)
+            if ok:
+                matched_target = candidate
+                break
+        if not matched_target:
+            continue
+
+        pair_key = (svce, acct)
+        if pair_key in seen_pairs:
+            continue
+        seen_pairs.add(pair_key)
+
+        blob: bytes | None = None
+        if svce:
+            blob = _macos_find_generic_password(svce, acct or None)
+        if not blob and acct:
+            blob = _macos_find_generic_password_by_account(acct)
+        if not blob:
+            continue
+
+        # Normalize target string so downstream match_phoenix_target extracts user_id cleanly.
+        normalized_target = matched_target
+        if acct and svce in CRED_CHANNEL_SUFFIXES and not acct.endswith(svce):
+            normalized_target = f"{acct}:{svce}"
+        found.append((normalized_target, blob))
+
+    return found
+
+
+# ---------- Platform Credential Store, DPAPI & Clipboard ----------
+
+
+def _get_advapi32() -> Any:
     # use_last_error=True keeps thread-local Win32 error codes isolated from Python internals.
     advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
     advapi32.CredReadW.argtypes = [
@@ -184,9 +368,29 @@ def _get_advapi32() -> ctypes.WinDLL:
 
 
 def cred_read(target: str) -> bytes | None:
-    """Read a single generic credential blob by exact TargetName from Windows Credential Manager."""
+    """Read a single generic credential blob by TargetName (Windows Credential Manager / macOS Keychain)."""
     if not target:
         return None
+    if IS_MACOS:
+        blob = _macos_find_generic_password(target)
+        if blob:
+            return blob
+        # Also handle macOS layout where suffix is service and "<uid>" / "multi:<uid>" is account.
+        matched, uid = match_phoenix_target(target)
+        if matched and uid:
+            for suffix in CRED_CHANNEL_SUFFIXES:
+                if target.endswith(suffix):
+                    prefix_part = target[: -len(suffix)].rstrip(":")
+                    for acct_candidate in (prefix_part, uid):
+                        if acct_candidate:
+                            blob = _macos_find_generic_password(suffix, acct_candidate)
+                            if blob:
+                                return blob
+        return _macos_find_generic_password_by_account(target)
+
+    if not IS_WINDOWS:
+        return None
+
     try:
         advapi32 = _get_advapi32()
     except OSError:
@@ -208,12 +412,16 @@ def cred_read(target: str) -> bytes | None:
 
 
 def cred_enumerate(filter_pattern: str | None = None) -> list[tuple[str, bytes]]:
-    """Enumerate Windows credentials for the current user via Win32 CredEnumerateW.
+    """Enumerate credentials for the current OS user (Win32 CredEnumerateW / macOS Keychain).
 
-    Win32 CredEnumerateW only supports trailing wildcards (prefix*), not leading wildcards,
-    so suffix-matching Phoenix targets requires passing filter_pattern=None and filtering in memory.
-    Native memory is always released in finally via CredFree.
+    On Windows, CredEnumerateW only supports trailing wildcards (prefix*), so suffix matching
+    passes filter_pattern=None and filters in memory; native memory is released in finally via CredFree.
     """
+    if IS_MACOS:
+        return _macos_enumerate_phoenix_credentials()
+    if not IS_WINDOWS:
+        return []
+
     try:
         advapi32 = _get_advapi32()
     except OSError:
@@ -251,6 +459,8 @@ def cred_enumerate(filter_pattern: str | None = None) -> list[tuple[str, bytes]]
 
 def dpapi_decrypt(blob: bytes) -> bytes:
     """Decrypt Electron Local State AES key using current Windows user DPAPI."""
+    if not IS_WINDOWS:
+        raise OSError("DPAPI is only available on Windows")
     buf = ctypes.create_string_buffer(blob, len(blob))
     in_blob = DATA_BLOB(len(blob), ctypes.cast(buf, ctypes.POINTER(ctypes.c_char)))
     out_blob = DATA_BLOB()
@@ -266,7 +476,28 @@ def dpapi_decrypt(blob: bytes) -> bytes:
 
 
 def copy_to_clipboard(text: str) -> bool:
-    """Write Unicode text to the Windows clipboard via Win32 ctypes (zero extra dependencies)."""
+    """Copy Unicode text to the OS clipboard (Win32 API on Windows, pbcopy on macOS)."""
+    if IS_MACOS:
+        try:
+            subprocess.run(
+                ["/usr/bin/pbcopy"],
+                input=text.encode("utf-8"),
+                check=True,
+                timeout=5,
+            )
+            return True
+        except (OSError, subprocess.SubprocessError):
+            return False
+
+    if not IS_WINDOWS:
+        for cmd in (["wl-copy"], ["xclip", "-selection", "clipboard"], ["xsel", "--clipboard", "--input"]):
+            try:
+                subprocess.run(cmd, input=text.encode("utf-8"), check=True, timeout=5)
+                return True
+            except (OSError, subprocess.SubprocessError):
+                continue
+        return False
+
     cf_unicodetext = 13
     gmem_moveable = 0x0002
     user32 = ctypes.windll.user32
@@ -477,11 +708,10 @@ def iter_phoenix_tokens(user_id: str | None = None) -> Iterator[str]:
 
 
 def enumerate_phoenix_accounts() -> list[dict[str, Any]]:
-    """Enumerate all Discord Phoenix accounts stored in Windows Credential Manager.
+    """Enumerate all Discord Phoenix accounts stored in the OS credential vault.
 
-    Combines full CredEnumerateW suffix matching with Phoenix local session files so every
-    account previously signed into this machine is discovered; deduplicates by token and
-    places the active main account first.
+    Combines full enumeration (Windows CredEnumerateW / macOS Keychain) with Phoenix local
+    session files so every account previously signed into this machine is discovered.
     """
     main_uid = active_phoenix_user_id() or ""
     accounts: list[dict[str, Any]] = []
@@ -508,7 +738,7 @@ def enumerate_phoenix_accounts() -> list[dict[str, Any]]:
         if matched:
             _append(target_name, blob, parsed_uid)
 
-    # Fallback: read any known session user_id directly via CredReadW if enumeration skipped it.
+    # Fallback: read any known session user_id directly if enumeration skipped it.
     for uid in _collect_phoenix_known_user_ids():
         for prefix in ("", CRED_MULTI_PREFIX):
             target = f"{prefix}{uid}:{CRED_SUFFIX}"
@@ -523,8 +753,32 @@ def enumerate_phoenix_accounts() -> list[dict[str, Any]]:
 # ---------- Electron (Discord 1.0.x) ----------
 
 
-def _load_aes_key_from(local_state_path: Path) -> bytes | None:
-    """Read and DPAPI-decrypt the AES-256 key from a given Discord Local State file."""
+def derive_macos_safe_storage_key(password: str | bytes) -> bytes:
+    """Derive 16-byte Chromium macOS os_crypt AES-128-CBC key via PBKDF2-HMAC-SHA1."""
+    pwd_bytes = password.encode("utf-8") if isinstance(password, str) else password
+    return hashlib.pbkdf2_hmac("sha1", pwd_bytes, MACOS_PBKDF2_SALT, MACOS_PBKDF2_ITERS, dklen=MACOS_AES_KEY_LEN)
+
+
+def _load_macos_aes_key(channel_name: str) -> bytes | None:
+    service, account = MACOS_SAFE_STORAGE_SERVICES.get(
+        channel_name.lower(),
+        ("Discord Safe Storage", "Discord"),
+    )
+    raw = _macos_find_generic_password(service, account) or _macos_find_generic_password(service)
+    if not raw:
+        return None
+    secret = raw.decode("utf-8", errors="ignore").strip()
+    if not secret:
+        return None
+    return derive_macos_safe_storage_key(secret)
+
+
+def _load_aes_key_from(local_state_path: Path, channel_name: str = "discord") -> bytes | None:
+    """Load Electron LevelDB AES key (DPAPI Local State on Windows, Safe Storage Keychain on macOS)."""
+    if IS_MACOS:
+        return _load_macos_aes_key(channel_name)
+    if not IS_WINDOWS:
+        return None
     try:
         state = json.loads(local_state_path.read_text(encoding="utf-8"))
         wrapped = base64.b64decode(state["os_crypt"]["encrypted_key"])
@@ -539,13 +793,37 @@ def _load_aes_key_from(local_state_path: Path) -> bytes | None:
 
 
 def load_aes_key() -> bytes | None:
-    """Read and DPAPI-decrypt the AES-256 key from default Discord Local State."""
-    return _load_aes_key_from(LOCAL_STATE)
+    """Load default Discord Electron LevelDB AES key for the current OS."""
+    return _load_aes_key_from(LOCAL_STATE, "discord")
+
+
+def _strip_pkcs7_padding(data: bytes, block_size: int = 16) -> bytes:
+    if not data or len(data) % block_size != 0:
+        raise ValueError("invalid padded block length")
+    pad_len = data[-1]
+    if pad_len < 1 or pad_len > block_size:
+        raise ValueError("invalid PKCS#7 padding")
+    if data[-pad_len:] != bytes([pad_len]) * pad_len:
+        raise ValueError("corrupted PKCS#7 padding")
+    return data[:-pad_len]
 
 
 def decrypt_token(b64_value: str, key: bytes) -> str:
-    """Decrypt a dQw4w9WgXcQ:<base64> AES-256-GCM token from Electron LevelDB."""
+    """Decrypt a dQw4w9WgXcQ:<base64> token (AES-256-GCM on Windows, AES-128-CBC on macOS)."""
     blob = base64.b64decode(b64_value)
+    if len(blob) < 4 or blob[:3] not in (b"v10", b"v11"):
+        raise ValueError("unexpected cipher version")
+
+    # macOS Chromium os_crypt derives a 16-byte key and encrypts with AES-128-CBC + PKCS#7.
+    if len(key) == MACOS_AES_KEY_LEN:
+        ciphertext = blob[3:]
+        if not ciphertext or len(ciphertext) % 16 != 0:
+            raise ValueError("invalid AES-CBC ciphertext length")
+        raw_plain = AES.new(key, AES.MODE_CBC, iv=MACOS_AES_CBC_IV).decrypt(ciphertext)
+        plain = _strip_pkcs7_padding(raw_plain, 16)
+        return plain.decode("utf-8")
+
+    # Windows Chromium os_crypt uses a 32-byte key with AES-256-GCM (v10 + 12B nonce + ct + 16B tag).
     min_len = len(AES_GCM_VERSION_PREFIX) + AES_GCM_NONCE_LEN + AES_GCM_TAG_LEN
     if len(blob) < min_len or blob[: len(AES_GCM_VERSION_PREFIX)] != AES_GCM_VERSION_PREFIX:
         raise ValueError("unexpected cipher version")
@@ -629,7 +907,7 @@ def enumerate_electron_tokens() -> list[str]:
         ldb_dir = app_dir / "Local Storage" / "leveldb"
         if not ldb_dir.exists():
             continue
-        ch_key = _load_aes_key_from(app_dir / "Local State")
+        ch_key = _load_aes_key_from(app_dir / "Local State", app_dir.name)
         for token in _iter_leveldb_tokens_in(ldb_dir, ch_key):
             if token and token not in seen:
                 seen.add(token)
@@ -763,7 +1041,7 @@ def build_unchecked_result(candidate: dict[str, Any] | str) -> dict[str, Any]:
         "avatar": None,
         "source": source,
         "alive": False,
-        "error": "Unchecked (auto-verify disabled)",
+        "error": "Unchecked (fast mode)",
         "checked_at": _now_iso(),
         "is_main": is_main,
         "unchecked": True,

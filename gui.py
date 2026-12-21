@@ -321,7 +321,7 @@ DISCORD_QSS = f"""
 QMainWindow, QWidget#CentralRoot {{
     background-color: {COLOR_BG_MAIN};
     color: {COLOR_TEXT};
-    font-family: "Segoe UI", "Inter", "Arial", sans-serif;
+    font-family: "Segoe UI", "-apple-system", "SF Pro Text", "Helvetica Neue", "Inter", "Arial", sans-serif;
     font-size: 13px;
 }}
 
@@ -1818,7 +1818,8 @@ class DiscordSelfTokenWindow(QtWidgets.QMainWindow):
 
         # Col 1: User ID
         uid_item = QtWidgets.QTableWidgetItem(str(rec.get("user_id") or "—"))
-        uid_item.setFont(QtGui.QFont("Consolas", 10))
+        mono_font = QtGui.QFont("Menlo" if token_core.IS_MACOS else "Consolas", 11 if token_core.IS_MACOS else 10)
+        uid_item.setFont(mono_font)
         uid_item.setForeground(QtGui.QBrush(QtGui.QColor(COLOR_TEXT_SUB)))
         self.table.setItem(row_idx, COL_USER_ID, uid_item)
 
@@ -1859,7 +1860,7 @@ class DiscordSelfTokenWindow(QtWidgets.QMainWindow):
 
         # Col 4: Masked token
         tok_item = QtWidgets.QTableWidgetItem(self._format_token_for_display(token))
-        tok_item.setFont(QtGui.QFont("Consolas", 10))
+        tok_item.setFont(mono_font)
         tok_item.setForeground(QtGui.QBrush(QtGui.QColor("#D0D4DC")))
         tok_item.setToolTip(self._tr("token_tip"))
         self.table.setItem(row_idx, COL_TOKEN, tok_item)

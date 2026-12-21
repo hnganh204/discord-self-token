@@ -1,4 +1,8 @@
 # -*- mode: python ; coding: utf-8 -*-
+import sys
+
+IS_MACOS = sys.platform == "darwin"
+_icon_file = "assets/popostore_icon.icns" if IS_MACOS else "assets/popostore_icon.ico"
 
 _hidden = [
     "token_core",
@@ -6,6 +10,7 @@ _hidden = [
     "Crypto.Cipher",
     "Crypto.Cipher.AES",
     "Crypto.Cipher._raw_aes",
+    "Crypto.Cipher._raw_cbc",
     "Crypto.Cipher._raw_ecb",
     "Crypto.Cipher._raw_ctr",
     "Crypto.Cipher._raw_ocb",
@@ -58,11 +63,11 @@ exe = EXE(
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    upx=True,
+    upx=not IS_MACOS,
     upx_exclude=[],
     runtime_tmpdir=None,
     console=True,
-    icon="assets/popostore_icon.ico",
+    icon=_icon_file,
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,

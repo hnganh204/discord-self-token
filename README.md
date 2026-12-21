@@ -8,9 +8,9 @@
 By **[POPO STORE](https://discord.gg/popostore)**
 
 [![Discord Server](https://img.shields.io/badge/Discord-POPO%20STORE-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/popostore)
-[![Latest Release](https://img.shields.io/github/v/release/hnganh204/discord-self-token?style=for-the-badge&color=57F287&label=Download)](https://github.com/hnganh204/discord-self-token/releases/latest)
+[![Latest Release](https://img.shields.io/github/v/release/hnganh204/discord-self-token?include_prereleases&style=for-the-badge&color=57F287&label=Download)](https://github.com/hnganh204/discord-self-token/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F05A28?style=for-the-badge)](LICENSE)
-[![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6?style=for-the-badge&logo=windows&logoColor=white)](#english)
+[![Platform](https://img.shields.io/badge/Windows%20%7C%20macOS%20(Beta)-0078D6?style=for-the-badge)](#english)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](#english)
 [![Privacy](https://img.shields.io/badge/100%25%20Local--Only-No%20Upload-57F287?style=for-the-badge)](#security--privacy)
 
@@ -53,8 +53,13 @@ A **100% local-only** open-source developer utility for Windows to inspect, veri
 
 ### Quick Start
 
-#### Option 1 — Standalone Windows `.exe` (No Python Required)
-Download `DiscordSelfToken.exe` (GUI, ~24 MB) or `DiscordSelfTokenCLI.exe` (CLI, ~9 MB) from **[GitHub Releases](https://github.com/hnganh204/discord-self-token/releases/latest)** and double-click `DiscordSelfToken.exe`.
+#### Option 1 — Standalone App (Windows & macOS Beta — No Python Required)
+- **Windows (10/11)**: Download `DiscordSelfToken.exe` (GUI, ~24 MB) or `DiscordSelfTokenCLI.exe` (CLI, ~9 MB) from **[GitHub Releases](https://github.com/hnganh204/discord-self-token/releases)** and double-click `DiscordSelfToken.exe`.
+- **macOS (Beta — Apple Silicon & Intel)**: Download `DiscordSelfToken-macOS-*.zip` from **[GitHub Releases](https://github.com/hnganh204/discord-self-token/releases)**, extract `DiscordSelfToken.app`, run once in Terminal to clear Gatekeeper quarantine, then open:
+  ```bash
+  xattr -cr /path/to/DiscordSelfToken.app
+  ```
+  When macOS asks for Keychain permission, click **Allow** or **Always Allow**.
 
 #### Option 2 — Run from Source (Python 3.10+)
 
@@ -112,8 +117,13 @@ Công cụ mã nguồn mở **chạy 100% cục bộ (local-only)** trên Window
 
 ### Hướng dẫn sử dụng
 
-#### Cách 1 — Dùng bản `.exe` độc lập (Không cần cài Python)
-Tải `DiscordSelfToken.exe` (GUI, ~24 MB) hoặc `DiscordSelfTokenCLI.exe` (CLI, ~9 MB) tại **[GitHub Releases](https://github.com/hnganh204/discord-self-token/releases/latest)** rồi double-click `DiscordSelfToken.exe` để mở ngay.
+#### Cách 1 — Dùng bản cài sẵn (Windows & macOS Beta — Không cần cài Python)
+- **Windows (10/11)**: Tải `DiscordSelfToken.exe` (GUI, ~24 MB) hoặc `DiscordSelfTokenCLI.exe` (CLI, ~9 MB) tại **[GitHub Releases](https://github.com/hnganh204/discord-self-token/releases)** rồi double-click `DiscordSelfToken.exe` để mở ngay.
+- **macOS (Beta — Apple Silicon & Intel)**: Tải `DiscordSelfToken-macOS-*.zip` tại **[GitHub Releases](https://github.com/hnganh204/discord-self-token/releases)**, giải nén lấy `DiscordSelfToken.app`, mở Terminal chạy 1 lần lệnh sau để vượt Gatekeeper rồi mở app:
+  ```bash
+  xattr -cr /đường/dẫn/tới/DiscordSelfToken.app
+  ```
+  Khi macOS hỏi quyền đọc Keychain, nhập mật khẩu máy và bấm **Allow / Always Allow**.
 
 #### Cách 2 — Chạy từ mã nguồn (Python 3.10+)
 

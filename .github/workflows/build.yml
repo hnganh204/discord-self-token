@@ -1,0 +1,215 @@
+name: Build & Release (Windows + macOS)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "GitHub Release tag to attach built binaries to (e.g. v2.1.0-mac-beta)"
+        required: false
+        default: "v2.1.0-mac-beta"
+      prerelease:
+        description: "Mark GitHub Release as pre-release (for testing)"
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos:
+    name: Build macOS (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.optional }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            arch: AppleSilicon
+            optional: false
+          - os: macos-15-intel
+            arch: Intel
+            optional: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pycryptodome PyQt6 pyinstaller
+
+      - name: Run macOS unit & offscreen GUI smoke tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python -m py_compile token_core.py get_own_token.py gui.py
+          python - <<'PY'
+          import base64
+          from Crypto.Cipher import AES
+          import token_core, gui
+
+          assert token_core.IS_MACOS is True
+          assert "Library/Application Support/discord" in str(token_core.APP_DIR)
+
+          # Verify macOS PBKDF2 + AES-128-CBC decryption matches Chromium os_crypt
+          key = token_core.derive_macos_safe_storage_key("test-safe-storage-secret")
+          assert len(key) == 16
+          sample = "MTAwMDAwMDAwMDAwMDAwMDAx.X9aBcD.sample_macos_token_1234567890"
+          pad_len = 16 - (len(sample.encode()) % 16)
+          ct = AES.new(key, AES.MODE_CBC, iv=b" " * 16).encrypt(sample.encode() + bytes([pad_len]) * pad_len)
+          b64 = base64.b64encode(b"v10" + ct).decode("ascii")
+          assert token_core.decrypt_token(b64, key) == sample
+
+          # Verify Keychain dump parser
+          dump = '''keychain: "/Users/test/Library/Keychains/login.keychain-db"
+          class: "genp"
+          attributes:
+              "acct"<blob>="100000000000000001"
+              "svce"<blob>="token.com.discord.libdiscord.storage.discord"
+          '''
+          parsed = token_core._parse_macos_keychain_dump(dump)
+          assert len(parsed) == 1 and parsed[0]["acct"] == "100000000000000001"
+
+          # Verify GUI boots cleanly on macOS
+          app = gui.QtWidgets.QApplication([])
+          win = gui.DiscordSelfTokenWindow(auto_scan_on_start=False)
+          assert gui.load_brand_pixmap(48) is not None
+          win.close()
+          print("MACOS_SMOKE_TESTS_OK")
+          PY
+
+      - name: Build macOS .app bundle and CLI
+        run: |
+          pyinstaller --clean --noconfirm DiscordSelfTokenCLI.spec
+          pyinstaller --clean --noconfirm DiscordSelfToken.spec
+
+      - name: Smoke-test built macOS binaries
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          ./dist/DiscordSelfTokenCLI --help | head -n 5
+          ./dist/DiscordSelfToken.app/Contents/MacOS/DiscordSelfToken &
+          PID=$!
+          sleep 3
+          kill -0 "$PID"
+          kill "$PID" || true
+          echo "MACOS_APP_BOOT_OK"
+
+      - name: Package macOS ZIP archive
+        run: |
+          mkdir -p release_stage/DiscordSelfToken-macOS-${{ matrix.arch }}
+          cp -R dist/DiscordSelfToken.app release_stage/DiscordSelfToken-macOS-${{ matrix.arch }}/
+          cp dist/DiscordSelfTokenCLI release_stage/DiscordSelfToken-macOS-${{ matrix.arch }}/
+          cat <<'EOF' > release_stage/DiscordSelfToken-macOS-${{ matrix.arch }}/HOW-TO-OPEN-MACOS.txt
+          Discord Self Token (macOS Beta) — POPO STORE (https://discord.gg/popostore)
+          ===========================================================================
+
+          Because this open-source build is not notarized with a paid Apple Developer ID,
+          macOS Gatekeeper may block opening it the first time.
+
+          How to open on macOS:
+          1. Extract this ZIP and drag DiscordSelfToken.app to Applications (or Desktop).
+          2. Open Terminal and run:
+             xattr -cr /path/to/DiscordSelfToken.app
+             (For example: xattr -cr ~/Desktop/DiscordSelfToken.app)
+          3. Double-click DiscordSelfToken.app.
+          4. When macOS prompts for Keychain access ("wants to use confidential information"),
+             enter your Mac login password and click "Allow" or "Always Allow".
+          EOF
+          ditto -c -k --sequesterRsrc --keepParent \
+            release_stage/DiscordSelfToken-macOS-${{ matrix.arch }} \
+            DiscordSelfToken-macOS-${{ matrix.arch }}.zip
+          ls -lh DiscordSelfToken-macOS-${{ matrix.arch }}.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.arch }}
+          path: DiscordSelfToken-macOS-${{ matrix.arch }}.zip
+
+  build-windows:
+    name: Build Windows (x64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pycryptodome PyQt6 pyinstaller
+
+      - name: Build Windows executables
+        run: |
+          pyinstaller --clean --noconfirm DiscordSelfTokenCLI.spec
+          pyinstaller --clean --noconfirm DiscordSelfToken.spec
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: |
+            dist/DiscordSelfToken.exe
+            dist/DiscordSelfTokenCLI.exe
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-macos, build-windows]
+    if: always() && needs.build-macos.result == 'success' && needs.build-windows.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || inputs.release_tag }}
+          IS_PRE: ${{ startsWith(github.ref, 'refs/tags/') && 'false' || (inputs.prerelease && 'true' || 'false') }}
+        run: |
+          ls -lh artifacts/
+          cat <<'EOF' > release_notes.md
+          ## Discord Self Token — Windows & macOS (Beta) by POPO STORE
+
+          ### Downloads
+          - **Windows (10/11)**: `DiscordSelfToken.exe` (GUI) & `DiscordSelfTokenCLI.exe` (CLI)
+          - **macOS Apple Silicon (M1/M2/M3/M4)**: `DiscordSelfToken-macOS-AppleSilicon.zip` (Beta — please test & report feedback!)
+          - **macOS Intel (x64)** *(if built)*: `DiscordSelfToken-macOS-Intel.zip`
+
+          ### First-Time Open on macOS
+          Because this open-source app is not Apple-notarized, run once in Terminal after extracting:
+          ```bash
+          xattr -cr /path/to/DiscordSelfToken.app
+          ```
+          When macOS asks for Keychain permission to read your Discord session, click **Allow** or **Always Allow**.
+
+          ### Community & License
+          - Discord Server: https://discord.gg/popostore
+          - License: MIT (100% Local-Only, Open Source)
+          EOF
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" artifacts/* --clobber
+          else
+            PRE_FLAG=""
+            if [ "$IS_PRE" = "true" ]; then
+              PRE_FLAG="--prerelease"
+            fi
+            gh release create "$TAG" artifacts/* \
+              --title "Discord Self Token $TAG (Windows + macOS Beta)" \
+              --notes-file release_notes.md \
+              $PRE_FLAG
+          fi
