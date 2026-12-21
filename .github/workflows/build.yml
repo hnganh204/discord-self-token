@@ -95,6 +95,8 @@ jobs:
         run: |
           pyinstaller --clean --noconfirm DiscordSelfTokenCLI.spec
           pyinstaller --clean --noconfirm DiscordSelfToken.spec
+          codesign --force --deep --sign - dist/DiscordSelfToken.app
+          codesign --force --sign - dist/DiscordSelfTokenCLI
 
       - name: Smoke-test built macOS binaries
         env:

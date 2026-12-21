@@ -33,7 +33,7 @@ import token_core
 
 # ---------- Theme Palette & Constants ----------
 
-APP_VERSION = "v2.1.1"
+APP_VERSION = "v2.1.2"
 APP_TITLE = f"Discord Self Token {APP_VERSION} — POPO STORE"
 BRAND_NAME = "POPO STORE"
 DISCORD_INVITE_URL = "https://discord.gg/popostore"
@@ -1346,9 +1346,9 @@ class DiscordSelfTokenWindow(QtWidgets.QMainWindow):
 
         table.setColumnWidth(COL_ACCOUNT, 240)
         table.setColumnWidth(COL_USER_ID, 175)
-        table.setColumnWidth(COL_SOURCE, 98)
-        table.setColumnWidth(COL_STATUS, 118)
-        table.setColumnWidth(COL_ACTIONS, 138)
+        table.setColumnWidth(COL_SOURCE, 114)
+        table.setColumnWidth(COL_STATUS, 122)
+        table.setColumnWidth(COL_ACTIONS, 148)
 
         self.table = table
         c_layout.addWidget(table)

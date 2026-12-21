@@ -276,7 +276,55 @@ def _decode_keychain_secret_bytes(raw_stdout: str | None) -> bytes | None:
     return stripped.encode("utf-8")
 
 
+def _macos_sec_framework_find_generic(service: str, account: str | None = None) -> bytes | None:
+    """Query macOS Keychain in-process via Security.framework so GUI .app launches show native Allow prompts."""
+    if not IS_MACOS or not service:
+        return None
+    try:
+        sec = ctypes.CDLL("/System/Library/Frameworks/Security.framework/Security")
+        sec.SecKeychainFindGenericPassword.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_uint32,
+            ctypes.c_char_p,
+            ctypes.c_uint32,
+            ctypes.c_char_p,
+            ctypes.POINTER(ctypes.c_uint32),
+            ctypes.POINTER(ctypes.c_void_p),
+            ctypes.c_void_p,
+        ]
+        sec.SecKeychainFindGenericPassword.restype = ctypes.c_int32
+        sec.SecKeychainItemFreeContent.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        sec.SecKeychainItemFreeContent.restype = ctypes.c_int32
+    except (OSError, AttributeError):
+        return None
+
+    svce_b = service.encode("utf-8")
+    acct_b = account.encode("utf-8") if account else None
+    pw_len = ctypes.c_uint32(0)
+    pw_ptr = ctypes.c_void_p()
+    status = sec.SecKeychainFindGenericPassword(
+        None,
+        len(svce_b),
+        svce_b,
+        len(acct_b) if acct_b else 0,
+        acct_b,
+        ctypes.byref(pw_len),
+        ctypes.byref(pw_ptr),
+        None,
+    )
+    if status != 0 or not pw_ptr.value or pw_len.value == 0:
+        return None
+    try:
+        return ctypes.string_at(pw_ptr.value, pw_len.value)
+    finally:
+        sec.SecKeychainItemFreeContent(None, pw_ptr)
+
+
 def _macos_find_generic_password(service: str, account: str | None = None) -> bytes | None:
+    # Prefer in-process Security.framework so Finder-launched .app bundles get native Keychain UI prompts.
+    direct = _macos_sec_framework_find_generic(service, account)
+    if direct:
+        return direct
     cmd = ["find-generic-password", "-w", "-s", service]
     if account:
         cmd.extend(["-a", account])
