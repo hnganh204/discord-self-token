@@ -1,0 +1,8 @@
+# Core cryptography dependency (Electron LevelDB AES-256-GCM decryption)
+pycryptodome>=3.20.0
+
+# Modern Discord-style dark GUI (gui.py also supports PyQt6 fallback if already installed)
+PySide6>=6.6.0
+
+# Optional: build standalone Windows executables
+# pyinstaller>=6.6.0

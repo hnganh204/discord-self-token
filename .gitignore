@@ -1,0 +1,24 @@
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# PyInstaller intermediate build folder
+build/
+
+# IMPORTANT: Never accidentally commit exported Discord tokens or local secrets
+discord_tokens_*.json
+discord_tokens_*.txt
+*token*.json
+*token*.txt
+.env
+*.log
+
+# Compiled binaries are distributed via GitHub Releases to keep git clone fast
+dist/
