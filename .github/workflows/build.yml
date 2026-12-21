@@ -127,9 +127,12 @@ jobs:
           1. Extract this ZIP and double-click DiscordSelfToken.app.
           2. If macOS shows a security notice, click "Done" (do NOT click Move to Trash).
           3. Open System Settings -> Privacy & Security -> scroll down -> click "Open Anyway".
-          4. When macOS prompts for Keychain access ("discord Safe Storage"),
+          4. In System Settings -> Privacy & Security -> Full Disk Access:
+             click (+), add DiscordSelfToken.app, toggle ON, and reopen the app
+             (or click the "Open Full Disk Access Settings" button inside the app).
+          5. When macOS prompts for Keychain access ("discord Safe Storage"),
              enter your Mac login password and click "Always Allow".
-          5. Next time, simply double-click DiscordSelfToken.app normally!
+          6. Next time, simply double-click DiscordSelfToken.app normally!
 
           Fallback (if "Open Anyway" does not appear):
           Open Terminal, type "xattr -cr " (with a trailing space), drag DiscordSelfToken.app
@@ -194,24 +197,39 @@ jobs:
         run: |
           ls -lh artifacts/
           cat <<'EOF' > release_notes.md
-          ## Discord Self Token — Windows & macOS (Beta) by POPO STORE
+          ## Discord Self Token $TAG (Windows & macOS) — POPO STORE
 
-          ### Downloads
-          - **Windows (10/11)**: `DiscordSelfToken.exe` (GUI) & `DiscordSelfTokenCLI.exe` (CLI)
-          - **macOS Apple Silicon (M1/M2/M3/M4)**: `DiscordSelfToken-macOS-AppleSilicon.zip` (Beta — please test & report feedback!)
-          - **macOS Intel (x64)** *(if built)*: `DiscordSelfToken-macOS-Intel.zip`
+          ### 📥 Downloads / Tải về
+          - **Windows (10 / 11)**: `DiscordSelfToken.exe` (GUI) & `DiscordSelfTokenCLI.exe` (CLI)
+          - **macOS Apple Silicon (M1 / M2 / M3 / M4)**: `DiscordSelfToken-macOS-AppleSilicon.zip`
+          - **macOS Intel (Mac đời cũ)**: `DiscordSelfToken-macOS-Intel.zip`
 
-          ### First-Time Open on macOS (No Terminal Needed)
-          1. Extract the ZIP and double-click `DiscordSelfToken.app`.
-          2. If macOS shows a security popup, click **Done** *(do not click Move to Trash)*.
-          3. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.
-          4. When macOS asks for Keychain permission (`discord Safe Storage`), enter your Mac password and click **Always Allow**.
+          ---
 
-          *(Fallback if Open Anyway doesn't appear: open Terminal, type `xattr -cr ` with a trailing space, drag `DiscordSelfToken.app` into Terminal, press Enter, then open the app.)*
+          ### 🇻🇳 Hướng dẫn mở nhanh (Chỉ bấm chuột — KHÔNG cần Terminal)
 
-          ### Community & License
-          - Discord Server: https://discord.gg/popostore
-          - License: MIT (100% Local-Only, Open Source)
+          **Windows:** Tải **`DiscordSelfToken.exe`** → nhấp đúp mở *(SmartScreen: **More info → Run anyway**)*.
+
+          **macOS (làm 1 lần duy nhất):**
+          1. Tải đúng file `.zip` (`AppleSilicon` cho Mac chip M, `Intel` cho Mac Intel) và giải nén ra **`DiscordSelfToken.app`**.
+          2. Nhấp đúp mở **`DiscordSelfToken.app`** → bấm **Done** *(không bấm Move to Trash)*.
+          3. Mở **System Settings → Privacy & Security** → kéo xuống bấm **Open Anyway**.
+          4. Vào **Privacy & Security → Full Disk Access** *(hoặc bấm nút **⚙ Mở Cài đặt Full Disk Access** ngay trong app)* → bấm **`+`** → chọn **`DiscordSelfToken.app`** → bật công tắc xanh → mở lại app.
+          5. Khi hỏi quyền Keychain (`discord Safe Storage`), nhập mật khẩu máy và bấm **Always Allow**.
+
+          ---
+
+          ### 🇬🇧 Quick User Guide (Click-Only — No Terminal Needed)
+          - **Windows:** Download & double-click `DiscordSelfToken.exe` (SmartScreen: **More info → Run anyway**).
+          - **macOS (one-time setup):**
+            1. Extract `DiscordSelfToken.app` and double-click it → click **Done** *(not Move to Trash)*.
+            2. **System Settings → Privacy & Security** → click **Open Anyway**.
+            3. **Privacy & Security → Full Disk Access** *(or click the button inside the app)* → **`+`** → add `DiscordSelfToken.app` → toggle **ON** → reopen.
+            4. Click **Always Allow** when prompted for Keychain (`discord Safe Storage`).
+
+          ### 💬 Community & License
+          - **Discord Server:** https://discord.gg/popostore
+          - **License:** MIT (100% Local-Only, Open Source — free to use, do not resell)
           EOF
 
           if gh release view "$TAG" >/dev/null 2>&1; then
@@ -222,7 +240,7 @@ jobs:
               PRE_FLAG="--prerelease"
             fi
             gh release create "$TAG" artifacts/* \
-              --title "Discord Self Token $TAG (Windows + macOS Beta)" \
+              --title "Discord Self Token $TAG (Windows & macOS) — POPO STORE" \
               --notes-file release_notes.md \
               $PRE_FLAG
           fi

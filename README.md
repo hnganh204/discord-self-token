@@ -14,7 +14,7 @@ By **[POPO STORE](https://discord.gg/popostore)**
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](#option-2--run-from-source-python-310)
 [![Privacy](https://img.shields.io/badge/100%25%20Local--Only-No%20Upload-57F287?style=for-the-badge)](#security--privacy)
 
-**[🇬🇧 English Guide](#-english)** &nbsp;|&nbsp; **[🇻🇳 Hướng dẫn Tiếng Việt](#-tiếng-việt)** &nbsp;|&nbsp; **[📥 Download v2.1.2](https://github.com/hnganh204/discord-self-token/releases/latest)** &nbsp;|&nbsp; **[💬 Discord POPO STORE](https://discord.gg/popostore)**
+**[🇬🇧 English Guide](#-english)** &nbsp;|&nbsp; **[🇻🇳 Hướng dẫn Tiếng Việt](#-tiếng-việt)** &nbsp;|&nbsp; **[📥 Download Latest](https://github.com/hnganh204/discord-self-token/releases/latest)** &nbsp;|&nbsp; **[💬 Discord POPO STORE](https://discord.gg/popostore)**
 
 </div>
 
@@ -59,8 +59,11 @@ A **100% local-only** open-source desktop utility for **Windows & macOS** to ins
 3. **Double-click `DiscordSelfToken.app`**:
    - On first open, macOS will show a Gatekeeper security popup → click **Done** *(do **NOT** click **Move to Trash**)*.
 4. Open **System Settings → Privacy & Security**, scroll down near the bottom, and click **Open Anyway** → confirm with your Mac password or Touch ID.
-5. When the app launches and macOS asks for Keychain permission (`discord Safe Storage`), enter your Mac login password and click **Always Allow**.
-   - *Steps 3–5 are a **one-time setup**. Next time, simply double-click `DiscordSelfToken.app` normally!*
+5. **Grant Full Disk Access (required on macOS 15+ / 26 so the app can read Discord's folder)**:
+   - Stay in **System Settings → Privacy & Security → Full Disk Access** *(or click the **⚙ Open Full Disk Access Settings** button inside the app)*.
+   - Click **`+`** → select **`DiscordSelfToken.app`** → toggle it **ON** → reopen the app.
+6. When macOS asks for Keychain permission (`discord Safe Storage`), enter your Mac login password and click **Always Allow**.
+   - *Steps 3–6 are a **one-time setup**. Next time, simply double-click `DiscordSelfToken.app` normally!*
 
 <details>
 <summary>Fallback for older macOS (if "Open Anyway" does not appear)</summary>
@@ -86,7 +89,7 @@ A **100% local-only** open-source desktop utility for **Windows & macOS** to ins
 #### 🛠️ Troubleshooting
 | Issue | Solution |
 |---|---|
-| Empty list / No accounts found | Open and sign in to **Discord Desktop** first, then press `F5` / **Scan All**. On macOS, make sure you clicked **Allow / Always Allow** on the Keychain prompt. |
+| Empty list / No accounts found | Open and sign in to **Discord Desktop** first, then press `F5` / **Scan All**. On **macOS**, enable **System Settings → Privacy & Security → Full Disk Access** for `DiscordSelfToken.app`, then reopen and click **Always Allow** on the Keychain prompt. |
 | Windows SmartScreen warning | Unsigned open-source build — click **More info → Run anyway**, or build from source below. |
 | macOS says app is blocked / unverified | Click **Done** (not Move to Trash), then go to **System Settings → Privacy & Security → Open Anyway**. |
 | Using Vencord? | **Vencord (installed into official Discord)** works automatically! |
@@ -175,8 +178,11 @@ Công cụ mã nguồn mở **chạy 100% cục bộ (local-only)** trên **Wind
 3. **Nhấp đúp mở `DiscordSelfToken.app`**:
    - Khi macOS hiện bảng thông báo chặn lần đầu, bấm **Done (Xong)** *(tuyệt đối **KHÔNG** bấm Move to Trash / Chuyển vào thùng rác)*.
 4. Mở **System Settings (Cài đặt hệ thống)** → chọn **Privacy & Security (Quyền riêng tư & Bảo mật)** → kéo xuống gần cuối trang → bấm nút **Open Anyway (Vẫn mở)** → xác nhận bằng mật khẩu máy hoặc Touch ID.
-5. Khi app mở lên và macOS hiện bảng hỏi quyền truy cập Keychain (`discord Safe Storage`), nhập mật khẩu đăng nhập máy Mac rồi bấm **Always Allow (Luôn cho phép)**.
-   - *Bước 3–5 chỉ phải làm đúng **1 lần duy nhất**. Từ lần sau cứ nhấp đúp mở thẳng `DiscordSelfToken.app` như app bình thường!*
+5. **Bật quyền Full Disk Access (bắt buộc trên macOS 15 / 26 để app đọc được thư mục Discord)**:
+   - Vẫn trong **System Settings → Privacy & Security → Full Disk Access** *(hoặc bấm ngay nút **⚙ Mở Cài đặt Full Disk Access** trong app)*.
+   - Bấm dấu **`+`** → chọn **`DiscordSelfToken.app`** → bật công tắc xanh lên → mở lại app.
+6. Khi macOS hiện bảng hỏi quyền truy cập Keychain (`discord Safe Storage`), nhập mật khẩu đăng nhập máy Mac rồi bấm **Always Allow (Luôn cho phép)**.
+   - *Bước 3–6 chỉ phải làm đúng **1 lần duy nhất**. Từ lần sau cứ nhấp đúp mở thẳng `DiscordSelfToken.app` như app bình thường!*
 
 <details>
 <summary>Cách dự phòng nếu máy Mac không hiện nút "Open Anyway"</summary>
@@ -202,7 +208,7 @@ Công cụ mã nguồn mở **chạy 100% cục bộ (local-only)** trên **Wind
 #### 🛠️ Xử lý lỗi thường gặp
 | Vấn đề | Cách xử lý |
 |---|---|
-| Mở lên không thấy tài khoản nào | Hãy mở và đăng nhập **Discord Desktop** trên máy trước rồi bấm `F5` / **Quét tất cả**. Trên Mac, nhớ bấm **Allow / Always Allow** khi macOS hỏi quyền Keychain. |
+| Mở lên không thấy tài khoản nào | Hãy mở và đăng nhập **Discord Desktop** trên máy trước rồi bấm `F5` / **Quét tất cả**. Trên **macOS**, vào **System Settings → Privacy & Security → Full Disk Access** thêm `DiscordSelfToken.app` rồi mở lại và bấm **Always Allow** khi hỏi Keychain. |
 | Windows hiện bảng cảnh báo xanh | Do app mã nguồn mở chưa mua chữ ký số — bấm **More info → Run anyway** hoặc tự chạy từ mã nguồn Python. |
 | macOS báo chặn không cho mở | Bấm **Done** (không xóa file), sau đó vào **System Settings → Privacy & Security → Open Anyway**. |
 | Dùng Vencord có nhận không? | **Có!** Vencord cài trực tiếp vào Discord gốc hoạt động bình thường 100%. |

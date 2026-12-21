@@ -1349,6 +1349,26 @@ def export_results_json(results: list[dict[str, Any]], file_path: str | Path) ->
     return path
 
 
+def is_macos_permission_blocked() -> bool:
+    """Detect whether macOS TCC is blocking read access to Discord's Application Support folder."""
+    if not IS_MACOS:
+        return False
+    for target in (LEVELDB_DIR, APP_DIR):
+        try:
+            if target.exists():
+                for entry in target.iterdir():
+                    if entry.is_file() and entry.suffix in (".ldb", ".log"):
+                        with entry.open("rb") as fh:
+                            fh.read(1)
+                        return False
+                return False
+        except PermissionError:
+            return True
+        except OSError:
+            continue
+    return False
+
+
 def diagnose_local_sources() -> dict[str, Any]:
     """Return zero-secret diagnostic counts for local Discord storage & decryption health."""
     key = load_aes_key()

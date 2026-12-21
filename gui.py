@@ -33,10 +33,11 @@ import token_core
 
 # ---------- Theme Palette & Constants ----------
 
-APP_VERSION = "v2.1.2"
+APP_VERSION = "v2.1.3"
 APP_TITLE = f"Discord Self Token {APP_VERSION} — POPO STORE"
 BRAND_NAME = "POPO STORE"
 DISCORD_INVITE_URL = "https://discord.gg/popostore"
+MACOS_FDA_SETTINGS_URL = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
 LOGO_ASSET_REL = "assets/popostore_logo.png"
 
 COLOR_BG_MAIN = "#313338"
@@ -120,6 +121,12 @@ TEXTS: dict[str, dict[str, str]] = {
             "Hãy mở và đăng nhập Discord trên máy tính,\n"
             "sau đó bấm Quét lại hoặc nhấn F5."
         ),
+        "empty_macos_perm_title": "Cần cấp quyền Full Disk Access trên macOS",
+        "empty_macos_perm_desc": (
+            "macOS đang chặn ứng dụng đọc thư mục Discord.\n"
+            "Bấm nút bên dưới → chọn dấu (+) → thêm DiscordSelfToken.app → bật công tắc xanh → mở lại app."
+        ),
+        "btn_open_macos_fda": "⚙ Mở Cài đặt Full Disk Access",
         "empty_retry": "Quét lại",
         "col_account": "Tài khoản",
         "col_uid": "User ID",
@@ -234,6 +241,12 @@ TEXTS: dict[str, dict[str, str]] = {
             "Open and sign in to Discord Desktop on this PC,\n"
             "then click Scan Again or press F5."
         ),
+        "empty_macos_perm_title": "macOS Full Disk Access Permission Required",
+        "empty_macos_perm_desc": (
+            "macOS is blocking this app from reading Discord's data folder.\n"
+            "Click the button below → press (+) → add DiscordSelfToken.app → toggle ON → reopen the app."
+        ),
+        "btn_open_macos_fda": "⚙ Open Full Disk Access Settings",
         "empty_retry": "Scan Again",
         "col_account": "Account",
         "col_uid": "User ID",
@@ -1293,12 +1306,25 @@ class DiscordSelfTokenWindow(QtWidgets.QMainWindow):
         c_layout.addWidget(self.empty_desc)
 
         c_layout.addSpacing(8)
+        btn_row = QtWidgets.QHBoxLayout()
+        btn_row.setSpacing(10)
+        btn_row.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+
         self.btn_empty_retry = QtWidgets.QPushButton("", card)
         self.btn_empty_retry.setObjectName("PrimaryButton")
         self.btn_empty_retry.setCursor(QtCore.Qt.CursorShape.PointingHandCursor)
-        self.btn_empty_retry.setFixedWidth(160)
+        self.btn_empty_retry.setMinimumWidth(140)
         self.btn_empty_retry.clicked.connect(lambda: self.start_scan(SCOPE_ALL))
-        c_layout.addWidget(self.btn_empty_retry, alignment=QtCore.Qt.AlignmentFlag.AlignCenter)
+        btn_row.addWidget(self.btn_empty_retry)
+
+        self.btn_macos_fda = QtWidgets.QPushButton("", card)
+        self.btn_macos_fda.setObjectName("DiscordButton")
+        self.btn_macos_fda.setCursor(QtCore.Qt.CursorShape.PointingHandCursor)
+        self.btn_macos_fda.clicked.connect(self._open_macos_fda_settings)
+        self.btn_macos_fda.setVisible(token_core.IS_MACOS)
+        btn_row.addWidget(self.btn_macos_fda)
+
+        c_layout.addLayout(btn_row)
 
         h_center = QtWidgets.QHBoxLayout()
         h_center.addStretch(1)
@@ -1437,6 +1463,19 @@ class DiscordSelfTokenWindow(QtWidgets.QMainWindow):
     def _open_discord_server(self) -> None:
         QtGui.QDesktopServices.openUrl(QtCore.QUrl(DISCORD_INVITE_URL))
 
+    def _open_macos_fda_settings(self) -> None:
+        QtGui.QDesktopServices.openUrl(QtCore.QUrl(MACOS_FDA_SETTINGS_URL))
+
+    def _refresh_empty_state_copy(self) -> None:
+        if token_core.IS_MACOS and token_core.is_macos_permission_blocked():
+            self.empty_title.setText(self._tr("empty_macos_perm_title"))
+            self.empty_desc.setText(self._tr("empty_macos_perm_desc"))
+            self.btn_macos_fda.setVisible(True)
+        else:
+            self.empty_title.setText(self._tr("empty_title"))
+            self.empty_desc.setText(self._tr("empty_desc"))
+            self.btn_macos_fda.setVisible(token_core.IS_MACOS)
+
     def _apply_language(self) -> None:
         self.subtitle_lbl.setText(self._tr("subtitle"))
         self.btn_discord.setText(self._tr("discord_btn"))
@@ -1467,9 +1506,9 @@ class DiscordSelfTokenWindow(QtWidgets.QMainWindow):
         self.btn_privacy_strict.setText(self._tr("privacy_strict"))
         self.btn_privacy_strict.setToolTip(self._tr("privacy_strict_tip"))
 
-        self.empty_title.setText(self._tr("empty_title"))
-        self.empty_desc.setText(self._tr("empty_desc"))
+        self.btn_macos_fda.setText(self._tr("btn_open_macos_fda"))
         self.btn_empty_retry.setText(self._tr("empty_retry"))
+        self._refresh_empty_state_copy()
 
         self.table.setHorizontalHeaderLabels(
             [
@@ -1681,6 +1720,7 @@ class DiscordSelfTokenWindow(QtWidgets.QMainWindow):
         if not ok:
             self._show_toast(summary, "warn", 4000)
         elif not self._records:
+            self._refresh_empty_state_copy()
             self._show_toast(self._tr("scan_empty"), "warn", 3500)
 
     @Slot()

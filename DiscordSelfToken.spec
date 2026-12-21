@@ -182,8 +182,8 @@ if IS_MACOS:
         info_plist={
             "CFBundleDisplayName": "Discord Self Token",
             "CFBundleName": "Discord Self Token",
-            "CFBundleShortVersionString": "2.1.2",
-            "CFBundleVersion": "2.1.2",
+            "CFBundleShortVersionString": "2.1.3",
+            "CFBundleVersion": "2.1.3",
             "NSHighResolutionCapable": True,
         },
     )
