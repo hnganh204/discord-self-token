@@ -15,6 +15,11 @@ on:
         type: boolean
         required: false
         default: true
+      macos_only:
+        description: "Only build macOS packages (skip Windows)"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -134,6 +139,7 @@ jobs:
 
   build-windows:
     name: Build Windows (x64)
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.macos_only) }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -162,7 +168,7 @@ jobs:
   publish-release:
     name: Publish GitHub Release
     needs: [build-macos, build-windows]
-    if: always() && needs.build-macos.result == 'success' && needs.build-windows.result == 'success'
+    if: always() && needs.build-macos.result == 'success' && (needs.build-windows.result == 'success' || needs.build-windows.result == 'skipped')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

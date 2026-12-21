@@ -75,11 +75,32 @@ CRED_CHANNEL_SUFFIXES: tuple[str, ...] = (
     "token.com.discord.libdiscord.storage.discordcanary",
     "token.com.discord.libdiscord.storage.discorddevelopment",
 )
-MACOS_SAFE_STORAGE_SERVICES: dict[str, tuple[str, str]] = {
-    "discord": ("Discord Safe Storage", "Discord"),
-    "discordptb": ("Discord PTB Safe Storage", "Discord PTB"),
-    "discordcanary": ("Discord Canary Safe Storage", "Discord Canary"),
-    "discorddevelopment": ("Discord Development Safe Storage", "Discord Development"),
+MACOS_SAFE_STORAGE_SERVICES: dict[str, tuple[tuple[str, str | None], ...]] = {
+    "discord": (
+        ("discord Safe Storage", "discord Key"),
+        ("Discord Safe Storage", "Discord Key"),
+        ("Discord Safe Storage", "Discord"),
+        ("discord Safe Storage", None),
+        ("Discord Safe Storage", None),
+    ),
+    "discordptb": (
+        ("discordptb Safe Storage", "discordptb Key"),
+        ("Discord PTB Safe Storage", "Discord PTB Key"),
+        ("Discord PTB Safe Storage", "Discord PTB"),
+        ("discordptb Safe Storage", None),
+    ),
+    "discordcanary": (
+        ("discordcanary Safe Storage", "discordcanary Key"),
+        ("Discord Canary Safe Storage", "Discord Canary Key"),
+        ("Discord Canary Safe Storage", "Discord Canary"),
+        ("discordcanary Safe Storage", None),
+    ),
+    "discorddevelopment": (
+        ("discorddevelopment Safe Storage", "discorddevelopment Key"),
+        ("Discord Development Safe Storage", "Discord Development Key"),
+        ("Discord Development Safe Storage", "Discord Development"),
+        ("discorddevelopment Safe Storage", None),
+    ),
 }
 
 CRED_TYPE_GENERIC: int = 1
@@ -93,7 +114,7 @@ DISCORD_ME_URL: str = "https://discord.com/api/v9/users/@me"
 HTTP_TIMEOUT_SECONDS: float = 10.0
 DEFAULT_VERIFY_WORKERS: int = 4
 MAX_VERIFY_WORKERS: int = 8
-KEYCHAIN_TIMEOUT_SECONDS: float = 15.0
+KEYCHAIN_TIMEOUT_SECONDS: float = 60.0
 
 MASK_PREFIX_LEN: int = 8
 MASK_SUFFIX_LEN: int = 4
@@ -126,7 +147,7 @@ PLAIN_RE: re.Pattern[bytes] = re.compile(
 ENC_RE: re.Pattern[bytes] = re.compile(rb"dQw4w9WgXcQ:([A-Za-z0-9+/=]+)")
 _HEX_RE: re.Pattern[str] = re.compile(r"^[0-9a-fA-F]+$")
 _KEYCHAIN_BLOB_RE: re.Pattern[str] = re.compile(
-    r'^\s*"(svce|acct|0x00000007)"<blob>=(?:0x([0-9A-Fa-f]+)\s+)?(?:"([^"]*)")?'
+    r'^\s*(?:"(svce|acct)"|(0x00000007))\s*<blob>=(?:0x([0-9A-Fa-f]+)\s+)?(?:"([^"]*)")?'
 )
 
 
@@ -277,7 +298,8 @@ def _parse_macos_keychain_dump(dump_text: str) -> list[dict[str, str]]:
         match = _KEYCHAIN_BLOB_RE.match(line)
         if not match:
             continue
-        field, hex_val, quoted_val = match.group(1), match.group(2), match.group(3)
+        field = match.group(1) or match.group(2)
+        hex_val, quoted_val = match.group(3), match.group(4)
         value = ""
         if quoted_val is not None:
             value = quoted_val
@@ -760,17 +782,40 @@ def derive_macos_safe_storage_key(password: str | bytes) -> bytes:
 
 
 def _load_macos_aes_key(channel_name: str) -> bytes | None:
-    service, account = MACOS_SAFE_STORAGE_SERVICES.get(
-        channel_name.lower(),
-        ("Discord Safe Storage", "Discord"),
+    """Discover exact case-sensitive macOS Safe Storage service/account first, then fetch secret once."""
+    ch_low = channel_name.lower()
+    expected_svce_low = f"{ch_low} safe storage"
+    alt_svce_low = f"{ch_low.replace('discord', 'discord ').strip()} safe storage"
+
+    # Prefer exact metadata discovered via `security dump-keychain` (zero password prompts)
+    # so we only trigger a single Keychain Allow prompt with the exact case-sensitive target.
+    discovered_pairs: list[tuple[str, str | None]] = []
+    dump_text = _run_security_cmd(["dump-keychain"])
+    if dump_text:
+        for meta in _parse_macos_keychain_dump(dump_text):
+            svce = meta.get("svce", "")
+            acct = meta.get("acct", "") or None
+            svce_l = svce.lower()
+            if svce_l in (expected_svce_low, alt_svce_low):
+                pair = (svce, acct)
+                if pair not in discovered_pairs:
+                    discovered_pairs.append(pair)
+
+    fallback_pairs = list(
+        MACOS_SAFE_STORAGE_SERVICES.get(ch_low, MACOS_SAFE_STORAGE_SERVICES["discord"])
     )
-    raw = _macos_find_generic_password(service, account) or _macos_find_generic_password(service)
-    if not raw:
-        return None
-    secret = raw.decode("utf-8", errors="ignore").strip()
-    if not secret:
-        return None
-    return derive_macos_safe_storage_key(secret)
+    candidates = discovered_pairs or fallback_pairs
+
+    for service, account in candidates:
+        raw = _macos_find_generic_password(service, account)
+        if not raw and account:
+            raw = _macos_find_generic_password(service)
+        if not raw:
+            continue
+        secret = raw.decode("utf-8", errors="ignore").strip()
+        if secret:
+            return derive_macos_safe_storage_key(secret)
+    return None
 
 
 def _load_aes_key_from(local_state_path: Path, channel_name: str = "discord") -> bytes | None:
